@@ -27,21 +27,25 @@ FreeBSD 上额外进行了 Plasma X11 手动走查：路线下拉六个选项全
 ### 发布文件
 
 ```text
-bin/oyama-hrt-app      4,133,192 bytes
-bin/oyama-hrt-cli      1,120,360 bytes
+bin/oyama-hrt-app                  Linux x86_64
+bin/oyama-hrt-cli                  Linux x86_64
+bin/freebsd/oyama-hrt-app          FreeBSD 15.1 x86_64
+bin/freebsd/oyama-hrt-cli          FreeBSD 15.1 x86_64
 share/oyama-hrt/migrations/0001_initial_schema.sql
 share/oyama-hrt/migrations/0002_settings_timestamps.sql
 SHA512SUMS
 MD5SUMS
 ```
 
-两个程序均为动态链接的 ELF 64 位 x86-64 可执行文件，不是自包含 AppImage。
+四个程序均为动态链接的 ELF 64 位 x86-64 可执行文件，不是自包含 AppImage；Linux 与 FreeBSD 的构建不能互换。
 
 ### 校验和
 
 SHA512：
 
 ```text
+e58990d99c81038a483811ff6646c50d9d4144100334b20124094bfda0628552c351e680796431f3b895f212eff4918f17037774095d5cc86cc5a43d01e7862e  bin/freebsd/oyama-hrt-app
+4ae4b1ef26a08423a38c5d4edcef9fa361a52a9b7f7c07ed07be0404f71530622a09e17a827cee131520a648ba4341bb6af0d71d2ff6bb24736e10f9c59d69da  bin/freebsd/oyama-hrt-cli
 90c46c62250eb5821e7bb918a319688742347115ce7327ce2c2b0a8718e4184790f5043e48e5a920e25d35c90c2660f1d529c25b22b1cb52b85dcd344fe86e8a  bin/oyama-hrt-app
 a0aad3a046a069551382f3cd7906e0e1e2726462d9bf3015e06bff91429dd99db51e6f02359a962246684c14dcef9e585089ad45b4b5ff6ec902e74f58007b2a  bin/oyama-hrt-cli
 ```
@@ -49,6 +53,8 @@ a0aad3a046a069551382f3cd7906e0e1e2726462d9bf3015e06bff91429dd99db51e6f02359a9622
 MD5：
 
 ```text
+291a1df223a25d3fc7d73b3879da7726  bin/freebsd/oyama-hrt-app
+94c6206a164dff7cc5f4a3c843af6eab  bin/freebsd/oyama-hrt-cli
 48b6d3eb1cb3346737d8d5cc1f6f36df  bin/oyama-hrt-app
 6778a4ce97e4b6a1534e1d7a581c44c6  bin/oyama-hrt-cli
 ```
@@ -64,6 +70,8 @@ md5sum -c MD5SUMS
 
 ### 运行
 
+Linux：
+
 ```sh
 cd /path/to/Oyama-s-HRT-Tracker_linux-desktop
 chmod +x bin/oyama-hrt-app bin/oyama-hrt-cli
@@ -72,12 +80,28 @@ OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations" \
   ./bin/oyama-hrt-app
 ```
 
+FreeBSD：
+
+```sh
+cd /path/to/Oyama-s-HRT-Tracker_linux-desktop
+chmod +x bin/freebsd/oyama-hrt-app bin/freebsd/oyama-hrt-cli
+
+OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations" \
+  ./bin/freebsd/oyama-hrt-app
+```
+
 CLI：
 
 ```sh
+# Linux
 ./bin/oyama-hrt-cli version
 ./bin/oyama-hrt-cli db setup
 ./bin/oyama-hrt-cli db ping
+
+# FreeBSD
+./bin/freebsd/oyama-hrt-cli version
+./bin/freebsd/oyama-hrt-cli db setup
+./bin/freebsd/oyama-hrt-cli db ping
 ```
 
 ### 系统要求

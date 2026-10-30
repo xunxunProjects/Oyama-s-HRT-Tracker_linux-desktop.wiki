@@ -2,11 +2,13 @@
 
 ## 使用预编译包
 
-发布页提供 x86_64 Linux 构建：
+发布页提供 x86_64 Linux 与 FreeBSD 15.1 构建：
 
 ```text
 bin/oyama-hrt-app
 bin/oyama-hrt-cli
+bin/freebsd/oyama-hrt-app
+bin/freebsd/oyama-hrt-cli
 SHA512SUMS
 MD5SUMS
 share/oyama-hrt/migrations/
@@ -23,18 +25,27 @@ md5sum -c MD5SUMS
 
 ```sh
 chmod +x bin/oyama-hrt-app bin/oyama-hrt-cli
+chmod +x bin/freebsd/oyama-hrt-app bin/freebsd/oyama-hrt-cli
 ```
 
 ### 运行时依赖
 
-当前发布包是动态链接构建，不是自带 Qt 的 AppImage。目标机需要：
+当前发布包是动态链接构建，不是自带 Qt 的 AppImage。两个平台的原生构建不能互换。
+
+Linux：
 
 - x86_64 Linux 与 glibc；
 - Qt 6.4+ 运行时（当前构建使用 Qt 6.11.2）：Core、Qml、Quick、QuickControls2、Network、OpenGL；
-- libpq 14+；
-- 首次运行需要 PostgreSQL 14+ 服务端，或已有可连接的本地 PostgreSQL。
+- libpq 14+。
 
-用 `ldd ./bin/oyama-hrt-app` 可以检查缺失的动态库。
+FreeBSD：
+
+- FreeBSD 15.1 x86_64；
+- Qt 6.11.2 运行时：Core、Qml、Quick、QuickControls2、Network、OpenGL；
+- libpq 18.6（兼容 14+）；
+- Plasma X11 会话需要 `plasma6-kwin-x11`。
+
+首次运行需要 PostgreSQL 14+ 服务端，或已有可连接的本地 PostgreSQL。用 `ldd ./bin/oyama-hrt-app`（FreeBSD 用 `ldd ./bin/freebsd/oyama-hrt-app`）可以检查缺失的动态库。
 
 ### 迁移文件
 
@@ -54,7 +65,11 @@ export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
 ### 初始化数据库
 
 ```sh
+# Linux
 ./bin/oyama-hrt-cli db setup
+
+# FreeBSD
+./bin/freebsd/oyama-hrt-cli db setup
 ```
 
 向导会询问使用已有本地 PostgreSQL，还是创建由应用管理的本地集群。应用只通过 Unix socket 连接数据库，不开放 TCP 端口，也不保存数据库密码。
@@ -78,13 +93,18 @@ $XDG_CONFIG_HOME/oyama-hrt/config
 ### 启动
 
 ```sh
+# Linux
 ./bin/oyama-hrt-app
+
+# FreeBSD
+./bin/freebsd/oyama-hrt-app
 ```
 
 也可以直接指定迁移目录：
 
 ```sh
 OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations" ./bin/oyama-hrt-app
+OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations" ./bin/freebsd/oyama-hrt-app
 ```
 
 ## 从源码安装
