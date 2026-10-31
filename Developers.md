@@ -54,7 +54,7 @@ PG_BINDIR=/usr/lib/postgresql/18/bin \
   ctest --test-dir build --output-on-failure
 ```
 
-The current full suite has 24 tests. Integration tests return `77` (skip) when
+The current full suite has 31 tests. Integration tests return `77` (skip) when
 `initdb`/`pg_ctl` are unavailable. Sanitizer builds are described in
 [Building](Building).
 

@@ -2,52 +2,137 @@
 
 This page describes version `0.5.0` of the Linux/BSD desktop application.
 
-## Release archive
+## Release downloads
 
-A release archive contains:
+The release page is:
+
+<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0>
+
+It provides:
+
+```text
+oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+oyama-hrt-tracker-0.5.0-freebsd-amd64.tar.gz
+oyama-hrt-tracker-0.5.0-openbsd-amd64.tar.gz
+oyama-hrt-0.5.0-src.tar.gz
+BUILD-INFO.txt
+SHA512SUMS
+public.asc
+*.sig
+```
+
+The FreeBSD and OpenBSD archives contain a platform directory with:
 
 ```text
 bin/oyama-hrt-app
 bin/oyama-hrt-cli
-bin/freebsd/oyama-hrt-app
-bin/freebsd/oyama-hrt-cli
 share/oyama-hrt/migrations/
-SHA512SUMS
-MD5SUMS
+LICENSE
+README.md
+SECURITY.md
+THIRD_PARTY_NOTICES.md
+ldd.txt
+runtime.txt
 ```
 
-The Linux and FreeBSD builds are separate dynamic executables. They are not
-AppImage bundles and cannot be moved between the two operating systems.
+Linux is distributed as an AppImage. FreeBSD and OpenBSD are dynamically
+linked tarballs and cannot be moved between operating systems.
 
-Verify the checksums before running a downloaded binary:
+## Verify the download
+
+Download `public.asc`, `SHA512SUMS`, `SHA512SUMS.sig`, and the artifacts you
+want into one directory. Then verify the checksum manifest and its signature:
 
 ```sh
-sha512sum -c SHA512SUMS
-md5sum -c MD5SUMS
-chmod +x bin/oyama-hrt-app bin/oyama-hrt-cli
+gpg --import public.asc
+gpg --verify SHA512SUMS.sig SHA512SUMS
+sha512sum -c SHA512SUMS     # Linux
+sha512 -c SHA512SUMS        # FreeBSD / OpenBSD
 ```
 
-### Runtime dependencies
+Signing key fingerprint:
 
-Linux:
+```text
+D8673DAE5E8222E597564DC20BAE60175E7820DB
+xunxunProjects (GPG signing key for xunxunProjects) <project@mahiro.uk>
+```
 
-- x86_64 Linux with glibc;
-- Qt 6.4 or newer: Core, Qml, Quick, QuickControls2, Network, OpenGL;
-- libpq 14 or newer;
-- libsodium;
+The individual artifacts also have detached PGP signatures, for example:
+
+```sh
+gpg --verify oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage.sig \
+  oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+```
+
+`SHA512SUMS` covers the release artifacts, not `public.asc` or the `.sig`
+files themselves.
+
+## Runtime dependencies
+
+### Linux AppImage
+
+- x86_64 Linux with glibc 2.35 or newer and libstdc++ 3.4.30 or newer;
+- X11/EGL/OpenGL and fontconfig from the host;
 - PostgreSQL server 14 or newer for a managed cluster.
 
-FreeBSD:
+The AppImage bundles Qt 6, the QML modules, libpq, libsodium, harfbuzz, and
+freetype. Make it executable and run it:
+
+```sh
+chmod +x oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+```
+
+The AppImage also dispatches CLI commands through `--cli`:
+
+```sh
+./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage --cli version
+```
+
+### FreeBSD
 
 - FreeBSD 15.x on x86_64;
 - Qt 6.4 or newer, including the QML/Quick runtime;
 - libpq 14 or newer;
-- libsodium;
+- libsodium 1.0.18 or newer;
 - PostgreSQL server 14 or newer;
-- `plasma6-kwin-x11` for a Plasma X11 session.
+- `plasma6-kwin-x11` for a Plasma X11 session;
+- `noto-sc` for Simplified Chinese text.
 
-Check missing shared libraries with `ldd ./bin/oyama-hrt-app` (or
-`ldd ./bin/freebsd/oyama-hrt-app`).
+### OpenBSD
+
+- OpenBSD 8.0 on x86_64;
+- Qt 6.4 or newer, including the QML/Quick runtime;
+- libpq 14 or newer;
+- libsodium 1.0.18 or newer;
+- PostgreSQL server 14 or newer;
+- `noto-cjk` for Chinese text;
+- XFCE is the tested OpenBSD desktop session.
+
+Check missing shared libraries with `ldd ./bin/oyama-hrt-app` after extracting
+the FreeBSD or OpenBSD archive.
+
+## Extract a BSD package
+
+```sh
+tar -xzf oyama-hrt-tracker-0.5.0-freebsd-amd64.tar.gz
+cd freebsd
+```
+
+or, on OpenBSD:
+
+```sh
+tar -xzf oyama-hrt-tracker-0.5.0-openbsd-amd64.tar.gz
+cd openbsd
+```
+
+Set the migration directory for a tarball run:
+
+```sh
+export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
+```
+
+The AppImage sets its own migration directory automatically.
 
 ## Migration files
 
@@ -58,18 +143,18 @@ The application searches for migrations in this order:
 3. `share/oyama-hrt/migrations` under the install prefix;
 4. `storage/migrations` relative to the current directory.
 
-For a release archive, set it explicitly:
-
-```sh
-export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
-```
-
 ## First run
 
 1. Initialise the database:
 
 ```sh
 ./bin/oyama-hrt-cli db setup
+```
+
+For the AppImage:
+
+```sh
+./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage --cli db setup
 ```
 
 The setup wizard offers an existing local PostgreSQL server or an
@@ -81,6 +166,8 @@ socket, opens no TCP port, and does not store a database password.
 ```sh
 ./bin/oyama-hrt-app
 ```
+
+or run the AppImage directly.
 
 3. On the vault setup screen, write down the seven-word recovery phrase. It is
    displayed once. The application asks you to confirm three randomly chosen
@@ -99,6 +186,8 @@ Common checks:
 ./bin/oyama-hrt-cli db status
 ./bin/oyama-hrt-cli vault status
 ```
+
+For the AppImage, add `--cli` before the subcommand.
 
 ## Configuration
 
@@ -137,12 +226,16 @@ Deleting the old plaintext directory is not guaranteed erasure on SSDs,
 copy-on-write filesystems, snapshots, RAID, or backups. Full-disk encryption
 and destruction of the old medium are the only reliable remedies.
 
-## FreeBSD notes
+## BSD notes
 
 FreeBSD 15.x with Qt 6.4+ has been built and tested. Plasma X11 needs
 `plasma6-kwin-x11`; `plasma6-kwin` alone provides only a Wayland compositor.
-For Chinese text, install `noto-sc` (Noto Sans CJK SC). The bundled Inter and
-Vazirmatn fonts cover English, Russian, and Persian.
+For Chinese text, install `noto-sc`. The bundled Inter and Vazirmatn fonts cover
+English, Russian, and Persian.
+
+OpenBSD 8.0 with Qt 6.11 has been built and tested with 31/31 CTest passing.
+XFCE is the tested session; install `noto-cjk` for Chinese text. The OpenBSD
+package uses the system Qt, libpq, and libsodium libraries.
 
 Wayland support depends on the Qt and compositor versions; X11 is the
-recommended FreeBSD session for this release.
+recommended BSD session for this release.

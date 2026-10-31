@@ -8,9 +8,11 @@ This page describes version `0.5.0`.
 - Ninja or another CMake generator;
 - C99 and C++20 compilers;
 - libpq 14 or newer;
-- libsodium;
+- libsodium 1.0.18 or newer;
+- nlohmann/json 3.11 or newer;
 - PostgreSQL server 14 or newer for the database and integration tests;
-- Qt 6.4 or newer: Core, Qml, Quick, QuickControls2.
+- Qt 6.4 or newer: Core, Qml, Quick, QuickControls2;
+- Bash 4 or newer for the integration test scripts.
 
 If Qt is absent, the desktop shell is skipped. You can also disable it
 explicitly:
@@ -55,11 +57,11 @@ $HOME/oyama-hrt-dist/share/oyama-hrt/migrations/
 Tested on FreeBSD 15.1 with Qt 6.11, CMake 3.31, Ninja 1.13, and PostgreSQL 18:
 
 ```sh
-pkg install cmake ninja git-lite libpq libsodium postgresql18-server \
-  qt6-base qt6-declarative noto-sc
+pkg install cmake ninja git-lite libpq libsodium nlohmann-json \
+  postgresql18-server qt6-base qt6-declarative noto-sc bash
 
 cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_BUILD_TYPE=Release \
   -DOYAMA_BUILD_QT_SHELL=ON
 cmake --build build -j2
 ctest --test-dir build --output-on-failure
@@ -67,6 +69,31 @@ ctest --test-dir build --output-on-failure
 
 Plasma X11 also needs `plasma6-kwin-x11`; `plasma6-kwin` alone provides only a
 Wayland compositor.
+
+## OpenBSD
+
+Tested on OpenBSD 8.0 with Qt 6.11, CMake 4.3, Ninja 1.11, and PostgreSQL 18:
+
+```sh
+doas pkg_add cmake ninja libsodium nlohmann-json \
+  postgresql-client postgresql-server \
+  qt6-qtbase qt6-qtdeclarative noto-cjk bash
+```
+
+The source tree includes a portable `Makefile` wrapper:
+
+```sh
+cd oyama-0.5.0
+make            # Release, CMake + Ninja, 2 jobs
+make JOBS=4     # use more cores
+make test       # build, then run CTest
+```
+
+`pkg_add` accepts package names only, not ports paths. The OpenBSD CMake block
+adds `/usr/local/include` to the header search path automatically; older source
+trees that fail on `nlohmann/json.hpp` need
+`-DCMAKE_CXX_FLAGS="-I/usr/local/include"`. Bash is only required for the
+integration test scripts.
 
 ## PostgreSQL tests
 
@@ -145,5 +172,7 @@ The batch output is written to `build-release/screenshots/`.
 - [ ] Light and dark themes were sampled in every supported language.
 - [ ] Persian RTL layout and glyphs were checked.
 - [ ] FreeBSD was rebuilt and tested if the change touches platform code.
+- [ ] OpenBSD was rebuilt and tested if the change touches platform code.
+- [ ] The Linux AppImage, FreeBSD tarball, and OpenBSD tarball pass their smoke tests.
+- [ ] `SHA512SUMS` and the detached PGP signatures are generated after the final binaries are built.
 - [ ] `ldd` confirms Qt and libpq are present on the target.
-- [ ] Checksums are generated after the final binaries are built.

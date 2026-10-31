@@ -65,6 +65,7 @@ decisions.
 ## Links
 
 - [GitHub repository](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop)
+- [Latest release v0.5.0](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0)
 - [Upstream project](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker)
 - [Encrypted vault design](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/docs/superpowers/specs/2026-10-31-encrypted-vault-design.md)
 - [Security policy](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/SECURITY.md)

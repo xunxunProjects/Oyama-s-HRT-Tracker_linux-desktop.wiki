@@ -6,9 +6,16 @@ called out explicitly and are not treated as shipped until they merge.
 
 ## 0.5.0 encrypted vault release train
 
-**Status:** merged into `main` via
+**Status:** released on 2026-11-01 as
+[v0.5.0](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0).
+It was merged into `main` via
 [#16](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/16)
-on 2026-10-31. The release becomes available when a `0.5.0` tag is cut.
+on 2026-10-31.
+
+The release provides a Linux AppImage, FreeBSD 15.1 and OpenBSD 8.0 tarballs,
+the source archive, `BUILD-INFO.txt`, and `SHA512SUMS`, with detached PGP
+signatures and `public.asc`. See [Installation](Installation) for download and
+verification commands.
 
 | Area | Change |
 | --- | --- |
@@ -37,9 +44,10 @@ on 2026-10-31. The release becomes available when a `0.5.0` tag is cut.
 
 ### Verification
 
-- Release build: `ctest` 31/31 passed.
-- ASan/UBSan build: `ctest` 31/31 passed; no project reports.
-- Manual offscreen `--self-test`: exit 0.
+- Linux release build: `ctest` 31/31 passed.
+- Linux ASan/UBSan build: `ctest` 31/31 passed; no project reports.
+- OpenBSD 8.0 release build: `ctest` 31/31 passed (156.11 s).
+- Manual offscreen `--self-test`: exit 0 on Linux, FreeBSD, and OpenBSD.
 - PK comparison: 36 scenarios, 413,323 fields, max relative error ~1.1e-15.
 
 ## 0.1.0 desktop UI

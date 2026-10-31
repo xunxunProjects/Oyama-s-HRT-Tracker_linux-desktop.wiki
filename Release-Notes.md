@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.5.0 — 2026-10-31
+## v0.5.0 — 2026-11-01
 
 The first release with an encrypted vault. This is a breaking storage and
 workflow change: read the upgrade section before opening an older database.
@@ -51,9 +51,10 @@ workflow change: read the upgrade section before opening an older database.
 
 | Check | Result |
 | --- | --- |
-| Release build, full CTest | 31/31 passed |
-| ASan/UBSan build, full CTest | 31/31 passed |
-| Manual offscreen `--self-test` | exit 0 |
+| Linux release build, full CTest | 31/31 passed |
+| Linux ASan/UBSan build, full CTest | 31/31 passed |
+| OpenBSD 8.0 release build, full CTest | 31/31 passed |
+| Manual offscreen `--self-test` | exit 0 on Linux, FreeBSD, and OpenBSD |
 | PK comparison against upstream | 36 scenarios, 413,323 fields, max relative error ~1.1e-15 |
 
 The suite covers crypto round-trips and tamper cases, record CRUD and
@@ -63,15 +64,39 @@ lifecycle scenarios.
 
 ### Requirements
 
-- Linux x86-64 or FreeBSD 15.x
+- Linux x86-64, FreeBSD 15.x, or OpenBSD 8.0 on x86-64
 - CMake 3.21+, C99 and C++20 compilers
 - libpq 14+
 - libsodium 1.0.18+
+- nlohmann/json 3.11+ (source builds)
 - PostgreSQL server 14+
 - Qt 6.4+ for the desktop shell (optional; the CLI and core build without it)
+- Bash 4+ for the integration test scripts
 
-Release binaries are dynamically linked and are not AppImages. Check missing
-libraries with `ldd`; install the matching Qt and libpq runtime packages.
+Linux is distributed as an AppImage. It bundles Qt/QML, libpq, libsodium,
+harfbuzz, and freetype; the host must provide glibc >= 2.35, libstdc++ >=
+3.4.30, X11/EGL/OpenGL, and fontconfig. FreeBSD and OpenBSD are dynamically
+linked tarballs: install matching Qt, libpq, and libsodium runtime packages and
+check with `ldd`.
+
+### Download and verification
+
+Release page:
+<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0>
+
+The release provides the Linux AppImage, FreeBSD and OpenBSD tarballs, the
+source archive, `BUILD-INFO.txt`, `SHA512SUMS`, `public.asc`, and a detached
+`.sig` file for each artifact.
+
+```sh
+gpg --import public.asc
+gpg --verify SHA512SUMS.sig SHA512SUMS
+sha512sum -c SHA512SUMS
+```
+
+Signing key fingerprint:
+`D8673DAE5E8222E597564DC20BAE60175E7820DB`
+(`xunxunProjects (GPG signing key for xunxunProjects) <project@mahiro.uk>`).
 
 ### Known limitations
 
@@ -100,6 +125,7 @@ libraries with `ldd`; install the matching Qt and libpq runtime packages.
 
 ### Links
 
+- [Release v0.5.0](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0)
 - Repository: <https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop>
 - Wiki: <https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/wiki>
 - Security policy: [`SECURITY.md`](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/SECURITY.md)

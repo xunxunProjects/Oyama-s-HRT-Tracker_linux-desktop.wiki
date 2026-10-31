@@ -194,15 +194,16 @@ session; Wayland support depends on the Qt and KWin versions.
 
 ## The binary reports missing shared libraries on another machine
 
-Release binaries are dynamically linked, not AppImages. Check missing
-libraries with:
+The Linux release is an AppImage and bundles Qt/QML, libpq, libsodium, and
+the font stack. The FreeBSD and OpenBSD release tarballs are dynamically
+linked; check missing libraries with:
 
 ```sh
 ldd bin/oyama-hrt-app | grep 'not found'
 ```
 
-The target machine needs a compatible Qt 6 runtime and libpq 14+. Build from
-source if you do not want to manage those dependencies.
+The BSD target machine needs a compatible Qt 6 runtime, libpq 14+, and
+libsodium. Build from source if you do not want to manage those dependencies.
 
 ## The sidebar leaves a hover artifact
 
