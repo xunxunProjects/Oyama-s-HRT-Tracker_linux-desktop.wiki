@@ -1,8 +1,19 @@
-## Oyama's HRT Tracker
+**Start by role**
 
 - [Home](Home)
-- [安装与运行](Installation)
-- [使用指南](User-Guide)
-- [从源码构建](Building)
-- [发布说明](Release-Notes)
-- [常见问题](Troubleshooting)
+- [Usage](Usage)
+- [Installation](Installation)
+- [Building](Building)
+- [Developers](Developers)
+- [Security researchers](Security-Researchers)
+- [Vulnerability report templates](Security-Reporting)
+- [AI and contributors](AI-Contributors)
+
+**Reference**
+
+- [Architecture](Architecture)
+- [Dependencies](Dependencies)
+- [Security](Security)
+- [Release notes](Release-Notes)
+- [Recent changes](Recent-Updates)
+- [Troubleshooting](Troubleshooting)

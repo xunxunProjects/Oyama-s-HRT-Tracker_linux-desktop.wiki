@@ -1,8 +1,40 @@
-# 常见问题
+# Troubleshooting
 
-## 启动时报 “Could not load the Qt platform plugin xcb”
+Start with the symptom. If the problem is a suspected security defect, do not
+post details in an issue; use the private advisory link in [Security](Security).
 
-缺少 Qt 的 X11 平台插件。按发行版安装：
+## The app shows “Database not configured”
+
+Initialize the local database first:
+
+```sh
+./bin/oyama-hrt-cli db setup
+./bin/oyama-hrt-cli db ping
+./bin/oyama-hrt-cli db status
+```
+
+The app never writes a dose while the database is unavailable, so the save
+buttons stay disabled until the connection works.
+
+## The app cannot find the migrations
+
+The lookup order is:
+
+1. `OYAMA_MIGRATIONS_DIR`;
+2. the source-tree path recorded at build time;
+3. `share/oyama-hrt/migrations` under the install prefix;
+4. `storage/migrations` relative to the current directory.
+
+For a release archive, point at the bundled directory explicitly:
+
+```sh
+export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
+./bin/oyama-hrt-app
+```
+
+## “Could not load the Qt platform plugin xcb”
+
+The Qt X11 platform plugin is missing. Install the distribution package:
 
 ```sh
 # Arch
@@ -15,46 +47,130 @@ sudo apt install qt6-qpa-plugins
 sudo dnf install qt6-qtbase-gui
 ```
 
-无图形环境时可用离屏模式验证程序本身：
+Without a display, verify that the binary itself starts:
 
 ```sh
-QT_QPA_PLATFORM=offscreen ./bin/oyama-hrt-app --self-test
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  ./bin/oyama-hrt-app --self-test
 ```
 
-## 启动时报找不到 migrations
+## The vault asks for a recovery phrase and I lost it
 
-显式指定迁移目录：
+There is no recovery path. The phrase wraps the data-encryption key; without
+it the records cannot be decrypted. Do not run `vault setup` on the same
+cluster hoping to recover them: setup creates a new key and does not decrypt
+the old rows.
+
+If you still have a backup, restore it with its backup phrase on a fresh
+cluster. If you do not, the encrypted records are unrecoverable by design.
+
+## The vault says “corrupt” or the database has records but no metadata
+
+A missing `vault_meta` row with existing `vault_records` is a corruption
+signal, not a first-run state. Do not initialize a new vault over it. Restore
+a database backup that includes both tables, or restore an encrypted backup.
+The application refuses setup in this state on purpose.
+
+## The vault is locked sooner than expected
+
+The desktop app locks after 15 minutes without keyboard, pointer, wheel, or
+touch activity. Moving the mouse, typing, scrolling, or switching pages
+resets the timer. Locking also happens when the application quits or the
+window closes. This is deliberate; there is no “never lock” setting.
+
+## The app says migration is pending or the target directory is left over
+
+A managed plaintext cluster is migrated into `<data_dir>-migrate` first. The
+old directory is not modified until verification and promotion succeed.
+
+- If the old directory is still present and a target directory exists from a
+  failed attempt, the app discards the target and asks for the phrase again.
+  The old data is untouched.
+- If the old directory is missing and a target plus a
+  `<data_dir>-plaintext-*` sibling are present, the app completes the
+  interrupted rename after verifying the target vault.
+- If more than one plaintext sibling or another ambiguous state is present,
+  the app refuses to guess. Inspect the sibling directories by hand and keep
+  a copy before changing anything.
+
+CLI recovery has the same state table:
 
 ```sh
-OYAMA_MIGRATIONS_DIR=/path/to/share/oyama-hrt/migrations \
-  ./bin/oyama-hrt-app
+./bin/oyama-hrt-cli db migrate-vault --yes --phrase-stdin
 ```
 
-查找顺序：`OYAMA_MIGRATIONS_DIR` → 编译时源码路径 → 安装前缀下的 `share/oyama-hrt/migrations` → 相对路径 `storage/migrations`。
+The old plaintext directory is printed on success. Deleting it is not
+guaranteed erasure on SSDs, copy-on-write filesystems, snapshots, RAID, or
+backups. Full-disk encryption and destruction of the old medium are the only
+reliable remedies.
 
-## 顶部提示 “Database not configured”
+## `db migrate-vault` says the phrase is required
 
-先初始化数据库：
+The migration command needs the old vault phrase on standard input, not in
+argv:
 
 ```sh
-./bin/oyama-hrt-cli db setup
-./bin/oyama-hrt-cli db ping
-./bin/oyama-hrt-cli db status
+printf '%s\n' "$PHRASE" | \
+  ./bin/oyama-hrt-cli db migrate-vault --yes --phrase-stdin
 ```
 
-应用不会在未连接数据库时写入剂量；记录页的保存按钮会保持禁用。
+If the migration is already promoted, the command is idempotent and only
+prints the plaintext sibling path and the deletion warning.
 
-## 配置文件在哪里
+## An encrypted backup will not open
 
-```text
-$XDG_CONFIG_HOME/oyama-hrt/config
+Encrypted backups use the phrase that was supplied when the file was created.
+A different phrase fails before any database write. Check which phrase you
+used; there is no recovery phrase for a backup.
+
+For a file written by an older release, the upstream plaintext format is still
+accepted only when the command says `--plaintext`:
+
+```sh
+./bin/oyama-hrt-cli backup import old.json --plaintext --phrase-stdin
 ```
 
-未设置 `XDG_CONFIG_HOME` 时通常是 `~/.config/oyama-hrt/config`，权限为 `0600`。托管集群的数据目录与 socket 也在同一配置目录下。
+Do not pass `--plaintext` for an `OYAMAEBK` file.
 
-## FreeBSD 上中文显示为方块
+## A backup import says a category is blocked
 
-安装 CJK 字体：
+The merge uses last-writer-wins stamps and refuses to guess when two records
+with the same stamp have different content. Preview first:
+
+```sh
+./bin/oyama-hrt-cli backup preview backup.oyama
+```
+
+Resolve the duplicate by choosing the copy you want to keep, or export a fresh
+backup from the source and import that. Do not edit ciphertext by hand.
+
+## The managed cluster is still running after the app exits
+
+The application-managed PostgreSQL cluster is intentionally left running so
+the next launch is fast. Stop it explicitly:
+
+```sh
+./bin/oyama-hrt-cli db stop
+```
+
+The app does not open a TCP port; the cluster listens on a local Unix socket
+only.
+
+## Tests skip with “PostgreSQL server tools not found”
+
+Pass the directory containing `initdb`, `pg_ctl`, and `createdb`:
+
+```sh
+PG_BINDIR=/usr/lib/postgresql/18/bin \
+  ctest --test-dir build --output-on-failure
+```
+
+A skipped integration test is not a pass. Install the PostgreSQL server
+package or point `PG_BINDIR` at a complete server build.
+
+## FreeBSD shows Chinese text as boxes
+
+Install the CJK font package and refresh the font cache:
 
 ```sh
 pkg install noto-sc
@@ -62,65 +178,54 @@ fc-cache -f
 fc-list :lang=zh
 ```
 
-FreeBSD ports 中没有 `font-noto-cjk` 这个包名，对应包是 `noto-sc`。
+The FreeBSD package name is `noto-sc`; `font-noto-cjk` is not the ports name.
 
-## FreeBSD 上 Plasma X11 只有黑屏和光标
+## FreeBSD Plasma X11 shows only a black screen and a cursor
 
-`plasma6-kwin` 在 FreeBSD 上只提供 Wayland 合成器。X11 会话需要额外安装：
+`plasma6-kwin` provides the Wayland compositor on FreeBSD. An X11 session also
+needs:
 
 ```sh
 pkg install plasma6-kwin-x11
 ```
 
-安装后注销并重新登录，确认 `kwin_x11` 已启动。
+Log out and back in, then confirm `kwin_x11` is running. X11 is the recommended
+session; Wayland support depends on the Qt and KWin versions.
 
-## 侧栏悬停出现残影
+## The binary reports missing shared libraries on another machine
 
-该问题已在 `7fcff39` 修复：导航悬停颜色改为即时切换，不再保留 150 ms 的中间帧。请使用最新构建。
-
-如果仍然出现整窗重绘异常，可尝试软件渲染后端：
-
-```sh
-QT_QUICK_BACKEND=software ./bin/oyama-hrt-app
-```
-
-## 波斯语没有从右向左排列
-
-确认使用 Qt 6.4+，并在首次启动页选择 فارسی。应用会把侧栏镜像到右侧、页面布局改为 RTL；图表本身保持从左到右，便于阅读时间轴。
-
-## 测试时报找不到 initdb / pg_ctl
-
-把 PostgreSQL 的 bin 目录传给 CTest：
-
-```sh
-PG_BINDIR=/usr/lib/postgresql/18/bin \
-  ctest --test-dir build --output-on-failure
-```
-
-## 二进制在另一台机器上报缺少共享库
-
-发布物是动态链接的，不是 AppImage。用 `ldd` 检查缺失项：
+Release binaries are dynamically linked, not AppImages. Check missing
+libraries with:
 
 ```sh
 ldd bin/oyama-hrt-app | grep 'not found'
 ```
 
-目标机需要 Qt 6.11.2 运行时与 libpq 14+。如果不希望处理依赖，建议从源码构建。
+The target machine needs a compatible Qt 6 runtime and libpq 14+. Build from
+source if you do not want to manage those dependencies.
 
-## 如何备份
+## The sidebar leaves a hover artifact
+
+This was fixed in `7fcff39`; use a current build. If a whole-window repaint
+problem remains, try the software renderer:
 
 ```sh
-./bin/oyama-hrt-cli backup export ~/oyama-backup.json
-./bin/oyama-hrt-cli backup preview ~/oyama-backup.json
-./bin/oyama-hrt-cli backup import ~/oyama-backup.json
+QT_QUICK_BACKEND=software ./bin/oyama-hrt-app
 ```
 
-导入前先预览；导入不会上传任何数据。
+## Persian is not right-to-left
 
-## 数据会联网吗
+Use Qt 6.4 or newer and select فارسی on the first-run screen. The navigation
+mirrors to the right and page layouts become RTL; the chart itself stays
+left-to-right so the time axis remains readable.
 
-不会。应用没有账号、遥测或云同步，所有数据保存在本机 PostgreSQL 中。
+## Does any data leave the machine?
 
-## 模型结果能当作医嘱吗
+No. There is no account, telemetry, analytics, or cloud sync. The app talks to
+a local PostgreSQL server over a Unix socket and writes local backups only.
 
-不能。浓度曲线与读数只是基于本地模型的估算，不构成诊断或用药建议；请与医生讨论实际方案。
+## Can I use the model output as medical advice?
+
+No. The curve and readings are estimates from a local pharmacokinetic model.
+They are not a diagnosis or a dosing instruction. Discuss changes with a
+clinician and use laboratory results where available.

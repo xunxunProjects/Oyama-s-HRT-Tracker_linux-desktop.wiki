@@ -1,48 +1,70 @@
-# Oyama's HRT Tracker — Linux / BSD Desktop
+# Who are you?
 
-一个本地运行的 Qt 6 桌面应用，用于记录 HRT 剂量、查看模型估算的 E2 曲线，并管理本地 PostgreSQL 数据。没有账号、没有云端同步、没有遥测。
+This wiki is organized by what you need to do. Pick the row that sounds like
+you, then follow the page. Every page says which version it describes.
 
-当前状态：M2。已完成药代动力学核心、存储层、CLI、备份导入导出，以及概览 / 记录剂量 / 历史 / 设置四个界面。Labs、Plan、Supplies、Forecast 和完整的上游 UI 对齐仍在后续里程碑。
+| You are... | Start here | Version to use |
+| ---------- | ---------- | -------------- |
+| **I use the tracker** — doses, labs, weight, supplies, or backups | [Usage](Usage) | Latest release, `0.5.0` |
+| **I install or build it** — a release archive or a source build | [Installation](Installation), [Building](Building) | `0.5.0` |
+| **I develop it** — C99 core, C++/Qt, CLI, storage, or migrations | [Developers](Developers) | `main`, following `CONTRIBUTING.md` |
+| **I test its security** — code review, crypto, or a local lab | [Security-Researchers](Security-Researchers) | Latest commit on `main` |
+| **I want to report a vulnerability** | [Security-Reporting](Security-Reporting) | Latest release or `main` |
+| **I am an AI or a contributor** — code, docs, or wiki pages | [AI-Contributors](AI-Contributors) | Branch + pull request |
 
-## 快速开始
+## The short version
 
-已安装 Qt 6 与 PostgreSQL 的 x86_64 Linux 用户：
+Oyama's HRT Tracker for Linux and BSD is a native, local-only desktop
+application. It records hormone replacement therapy doses and estimates the
+hormone levels they produce with a C99 pharmacokinetic model. It has a
+feminizing mode (estradiol, with cyproterone acetate as an adjunct) and a
+masculinizing mode (testosterone), and it can record other adjunct drugs
+without drawing a curve for them.
 
-```sh
-# 1. 初始化本地数据库（首次运行）
-./bin/oyama-hrt-cli db setup
+The application has no account system, no cloud sync, no telemetry, and no
+network listener. Health records live in a local PostgreSQL database over a
+Unix socket. Version 0.5.0 adds an application-level encrypted vault: records
+are encrypted before they reach PostgreSQL, the data encryption key exists only
+in memory while the vault is unlocked, and backups are encrypted by default.
 
-# 2. 启动桌面应用
-./bin/oyama-hrt-app
-```
+## Version policy
 
-如果迁移文件不在默认位置，设置：
+- **Production use:** the latest release, `0.5.0`. Do not deploy an unreleased
+  `main` commit as if it were a release.
+- **Security research:** the latest commit on `main`; record the commit you
+  tested.
+- **Development:** branch from `main` and follow `CONTRIBUTING.md`.
+- **Backups:** keep the encrypted backup and the paper recovery phrase
+  together only in a safe place. Losing the phrase loses the data.
 
-```sh
-export OYAMA_MIGRATIONS_DIR=/path/to/share/oyama-hrt/migrations
-```
+## Project map
 
-## 文档
+| Chapter | What it answers |
+| ------- | --------------- |
+| [Architecture](Architecture) | Components, data flow, trust boundaries, and the vault boundary |
+| [Usage](Usage) | Setup, unlock, doses, history, settings, backups, and recovery |
+| [Installation](Installation) | Release archive, dependencies, first run, and migration files |
+| [Building](Building) | Source builds, tests, sanitizers, and packaging checks |
+| [Dependencies](Dependencies) | Runtime libraries, build tools, and model credits |
+| [Security](Security) | Threat model, hardening, vault limits, and reporting policy |
+| [Security-Researchers](Security-Researchers) | Safe local lab, scope, and recent security history |
+| [Security-Reporting](Security-Reporting) | Report templates for each finding class |
+| [Developers](Developers) | Repository map, invariants, and verification commands |
+| [AI-Contributors](AI-Contributors) | Rules for AI and new contributors before committing |
+| [Recent-Updates](Recent-Updates) | Recent merged changes and release history |
+| [Release-Notes](Release-Notes) | User-visible changes by version |
+| [Troubleshooting](Troubleshooting) | Common failures and how to recover |
 
-- [安装与运行](Installation)
-- [使用指南](User-Guide)
-- [从源码构建](Building)
-- [发布说明](Release-Notes)
-- [常见问题](Troubleshooting)
+## Medical disclaimer
 
-## 设计原则
+The curves and readings come from a local pharmacokinetic model. They are for
+recording and trend reference only and are not medical advice, a diagnosis, or
+a prescription. Use a clinician's advice and laboratory results for treatment
+decisions.
 
-- **本地优先**：数据只写入本机 PostgreSQL，应用不开放 TCP 端口。
-- **可移植**：Linux 与 FreeBSD 共用同一套 C++/QML 代码。
-- **可访问**：English、简体中文、Русский、فارسی 四种界面语言；波斯语完整 RTL。
-- **可核对**：核心模型有 C 测试，并与上游 TypeScript 模型做机器精度对比。
+## Links
 
-## 医学声明
-
-应用中的浓度曲线和读数来自本地药代动力学模型，仅用于记录与趋势参考，不构成医疗建议、诊断或处方。请以医生意见和正式化验结果为准。
-
-## 链接
-
-- [GitHub 仓库](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop)
-- [上游项目](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker)
-- [设计文档](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/docs/superpowers/specs/2026-10-29-linux-desktop-design.md)
+- [GitHub repository](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop)
+- [Upstream project](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker)
+- [Encrypted vault design](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/docs/superpowers/specs/2026-10-31-encrypted-vault-design.md)
+- [Security policy](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/SECURITY.md)
