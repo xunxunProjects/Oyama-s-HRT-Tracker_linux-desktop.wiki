@@ -51,8 +51,8 @@ workflow change: read the upgrade section before opening an older database.
 
 | Check | Result |
 | --- | --- |
-| Release build, full CTest | 24/24 passed |
-| ASan/UBSan build, full CTest | 24/24 passed |
+| Release build, full CTest | 31/31 passed |
+| ASan/UBSan build, full CTest | 31/31 passed |
 | Manual offscreen `--self-test` | exit 0 |
 | PK comparison against upstream | 36 scenarios, 413,323 fields, max relative error ~1.1e-15 |
 

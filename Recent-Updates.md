@@ -6,10 +6,9 @@ called out explicitly and are not treated as shipped until they merge.
 
 ## 0.5.0 encrypted vault release train
 
-**Status:** open pull request
+**Status:** merged into `main` via
 [#16](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/16)
-at the time of writing. The release becomes available when it merges into
-`main` and a release is cut.
+on 2026-10-31. The release becomes available when a `0.5.0` tag is cut.
 
 | Area | Change |
 | --- | --- |
@@ -38,8 +37,8 @@ at the time of writing. The release becomes available when it merges into
 
 ### Verification
 
-- Release build: `ctest` 24/24 passed.
-- ASan/UBSan build: `ctest` 24/24 passed; no project reports.
+- Release build: `ctest` 31/31 passed.
+- ASan/UBSan build: `ctest` 31/31 passed; no project reports.
 - Manual offscreen `--self-test`: exit 0.
 - PK comparison: 36 scenarios, 413,323 fields, max relative error ~1.1e-15.
 
