@@ -1,6 +1,6 @@
 # Usage
 
-This page describes version `0.5.0`.
+This page describes version `0.5.1`.
 
 ## First launch
 

@@ -1,20 +1,20 @@
 # Installation
 
-This page describes version `0.5.0` of the Linux/BSD desktop application.
+This page describes version `0.5.1` of the Linux/BSD desktop application.
 
 ## Release downloads
 
 The release page is:
 
-<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0>
+<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.1>
 
 It provides:
 
 ```text
-oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
-oyama-hrt-tracker-0.5.0-freebsd-amd64.tar.gz
-oyama-hrt-tracker-0.5.0-openbsd-amd64.tar.gz
-oyama-hrt-0.5.0-src.tar.gz
+oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
+oyama-hrt-tracker-0.5.1-freebsd-amd64.tar.gz
+oyama-hrt-tracker-0.5.1-openbsd-amd64.tar.gz
+oyama-hrt-0.5.1-src.tar.gz
 BUILD-INFO.txt
 SHA512SUMS
 public.asc
@@ -60,8 +60,8 @@ xunxunProjects (GPG signing key for xunxunProjects) <project@mahiro.uk>
 The individual artifacts also have detached PGP signatures, for example:
 
 ```sh
-gpg --verify oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage.sig \
-  oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+gpg --verify oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage.sig \
+  oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
 ```
 
 `SHA512SUMS` covers the release artifacts, not `public.asc` or the `.sig`
@@ -79,14 +79,14 @@ The AppImage bundles Qt 6, the QML modules, libpq, libsodium, harfbuzz, and
 freetype. Make it executable and run it:
 
 ```sh
-chmod +x oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
-./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage
+chmod +x oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
+./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
 ```
 
 The AppImage also dispatches CLI commands through `--cli`:
 
 ```sh
-./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage --cli version
+./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage --cli version
 ```
 
 ### FreeBSD
@@ -115,14 +115,14 @@ the FreeBSD or OpenBSD archive.
 ## Extract a BSD package
 
 ```sh
-tar -xzf oyama-hrt-tracker-0.5.0-freebsd-amd64.tar.gz
+tar -xzf oyama-hrt-tracker-0.5.1-freebsd-amd64.tar.gz
 cd freebsd
 ```
 
 or, on OpenBSD:
 
 ```sh
-tar -xzf oyama-hrt-tracker-0.5.0-openbsd-amd64.tar.gz
+tar -xzf oyama-hrt-tracker-0.5.1-openbsd-amd64.tar.gz
 cd openbsd
 ```
 
@@ -154,7 +154,7 @@ The application searches for migrations in this order:
 For the AppImage:
 
 ```sh
-./oyama-hrt-tracker-0.5.0-linux-x86_64.AppImage --cli db setup
+./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage --cli db setup
 ```
 
 The setup wizard offers an existing local PostgreSQL server or an

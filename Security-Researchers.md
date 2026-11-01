@@ -13,7 +13,7 @@ land on `main` first. Record the commit in your report:
 git log -1 --oneline
 ```
 
-The latest release is `0.5.0` (2026-10-31). It includes the encrypted vault,
+The latest release is `0.5.1` (2026-10-31). It includes the encrypted vault,
 encrypted backups, legacy migration, and the final-review fixes listed below.
 
 ## Scope

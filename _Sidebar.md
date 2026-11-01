@@ -12,6 +12,10 @@
 **Reference**
 
 - [Architecture](Architecture)
+- [CLI reference](CLI-Reference)
+- [Storage schema](Storage-Schema)
+- [Backup format](Backup-Format)
+- [Testing](Testing)
 - [Dependencies](Dependencies)
 - [Security](Security)
 - [Release notes](Release-Notes)

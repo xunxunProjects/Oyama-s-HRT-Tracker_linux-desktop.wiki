@@ -1,6 +1,6 @@
 # Building from source
 
-This page describes version `0.5.0`.
+This page describes version `0.5.1`.
 
 ## Requirements
 
@@ -83,7 +83,7 @@ doas pkg_add cmake ninja libsodium nlohmann-json \
 The source tree includes a portable `Makefile` wrapper:
 
 ```sh
-cd oyama-0.5.0
+cd oyama-0.5.1
 make            # Release, CMake + Ninja, 2 jobs
 make JOBS=4     # use more cores
 make test       # build, then run CTest

@@ -5,8 +5,8 @@ you, then follow the page. Every page says which version it describes.
 
 | You are... | Start here | Version to use |
 | ---------- | ---------- | -------------- |
-| **I use the tracker** — doses, labs, weight, supplies, or backups | [Usage](Usage) | Latest release, `0.5.0` |
-| **I install or build it** — a release archive or a source build | [Installation](Installation), [Building](Building) | `0.5.0` |
+| **I use the tracker** — doses, labs, weight, supplies, or backups | [Usage](Usage) | Latest release, `0.5.1` |
+| **I install or build it** — a release archive or a source build | [Installation](Installation), [Building](Building) | `0.5.1` |
 | **I develop it** — C99 core, C++/Qt, CLI, storage, or migrations | [Developers](Developers) | `main`, following `CONTRIBUTING.md` |
 | **I test its security** — code review, crypto, or a local lab | [Security-Researchers](Security-Researchers) | Latest commit on `main` |
 | **I want to report a vulnerability** | [Security-Reporting](Security-Reporting) | Latest release or `main` |
@@ -23,13 +23,13 @@ without drawing a curve for them.
 
 The application has no account system, no cloud sync, no telemetry, and no
 network listener. Health records live in a local PostgreSQL database over a
-Unix socket. Version 0.5.0 adds an application-level encrypted vault: records
+Unix socket. Version 0.5.1 adds an application-level encrypted vault: records
 are encrypted before they reach PostgreSQL, the data encryption key exists only
 in memory while the vault is unlocked, and backups are encrypted by default.
 
 ## Version policy
 
-- **Production use:** the latest release, `0.5.0`. Do not deploy an unreleased
+- **Production use:** the latest release, `0.5.1`. Do not deploy an unreleased
   `main` commit as if it were a release.
 - **Security research:** the latest commit on `main`; record the commit you
   tested.
@@ -65,7 +65,7 @@ decisions.
 ## Links
 
 - [GitHub repository](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop)
-- [Latest release v0.5.0](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0)
+- [Latest release v0.5.1](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.1)
 - [Upstream project](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker)
 - [Encrypted vault design](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/docs/superpowers/specs/2026-10-31-encrypted-vault-design.md)
 - [Security policy](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/SECURITY.md)

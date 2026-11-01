@@ -1,13 +1,27 @@
 # Recent updates
 
+## 0.5.1 patch release
+
+Released 2026-11-01. Patch release over 0.5.0.
+
+| Area | Change |
+| --- | --- |
+| Desktop | Align vault pages with the PR #10 design system. |
+| Build | Add a Makefile security-mode switch (`SECURITY=0/1`). |
+| Docs | Add cross-platform man pages. |
+| Desktop | Add XFCE/KDE desktop integration. |
+| Platform | Add NetBSD build and packaging support. |
+| Security | Harden backup handling and CLI secret exposure. |
+| Platform | Complete OpenBSD build and test support. |
+
 This page records user-visible changes and security-relevant fixes. It is
 updated from merged pull requests and release commits; open pull requests are
 called out explicitly and are not treated as shipped until they merge.
 
-## 0.5.0 encrypted vault release train
+## 0.5.1 encrypted vault release train
 
 **Status:** released on 2026-11-01 as
-[v0.5.0](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.0).
+[v0.5.1](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.1).
 It was merged into `main` via
 [#16](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/16)
 on 2026-10-31.
@@ -56,7 +70,7 @@ Released 2026-10-30. The first complete desktop-interface milestone: warm
 sidebar layout, four languages (English, Simplified Chinese, Russian, Persian
 with RTL), bundled Inter and Vazirmatn fonts, the local C99 E2 curve, localized
 status keys, accessibility basics, and UI smoke tests. Storage was plaintext
-PostgreSQL; 0.5.0 replaces it with the encrypted vault.
+PostgreSQL; 0.5.1 replaces it with the encrypted vault.
 
 ## How to verify a change
 

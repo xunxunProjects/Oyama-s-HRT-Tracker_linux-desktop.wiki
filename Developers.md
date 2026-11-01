@@ -5,7 +5,7 @@ This page is for people changing the Linux/BSD desktop codebase. Start with
 the exact build commands, and [Security](Security) for the threat model before
 touching storage or cryptography.
 
-The current source version is `0.5.0`. Development happens on branches and
+The current source version is `0.5.1`. Development happens on branches and
 lands through pull requests into `main`.
 
 ## Repository layout

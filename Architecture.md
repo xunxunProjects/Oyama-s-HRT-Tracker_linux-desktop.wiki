@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes version `0.5.0`.
+This page describes version `0.5.1`.
 
 ## Components
 
@@ -52,7 +52,7 @@ vault_records(
 ```
 
 The legacy 0001/0002 tables remain in the schema for upgrade history, but the
-0.5.0 application does not read or write them.
+0.5.1 application does not read or write them.
 
 ### Setup
 
