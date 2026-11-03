@@ -1,152 +1,187 @@
 # Architecture
 
-This page describes version `0.5.1`.
+This page describes the 0.6.0 architecture. Design intent lives in
+[`docs/superpowers/specs/`](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/tree/main/docs/superpowers/specs);
+this page describes the implemented components and their boundaries.
+
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
 ## Components
 
 ```text
-app/        C++20 + Qt 6/QML
-  AppController, QML views, vault gate, charts, dialogs
+Qt/QML app (app/)
+  AppController, UiPreferences, CaptureGuard, PanicLockPage
+        |
+        v
+Storage C++ layer (storage/)
+  VaultStore, repositories, strict codecs, migrations,
+  LocalCluster, backup import/export, legacy migration
+        |
+        v
+C ABI (vault/)
+  oyama_vault_*: Argon2id KEK, wrapped DEK, AEAD records
+        |
+        v
+libpq  --- Unix socket --->  local PostgreSQL
+                              vault_meta + vault_records
 
-storage/    C++20 + libpq + libsodium
-  VaultStore, strict codecs, Vault* repositories, migrations,
-  legacy migration/promotion, encrypted backups
+CLI (cli/)  --- same storage/vault path --->  same database
 
-vault/      C99
-  oyama_vault ABI, Argon2id, DEK wrapping, record AEAD
-
-core/       C99
-  pharmacokinetic model, units, calibration, deterministic math
-
-cli/        C++20
-  database lifecycle, vault commands, doses, settings, backup
+C99 PK core (core/)  <--- app and tests
 ```
 
-The C99 core has no I/O and no global state. The storage layer owns libpq and
-libsodium. The Qt shell calls `VaultStore` through C++ and never sees the data
-encryption key.
+There is no network listener, no account service, no cloud sync, and no
+telemetry.
+
+## Repository map
+
+| Path | Responsibility |
+| --- | --- |
+| `core/` | Stable C99 pharmacokinetic model and tests |
+| `vault/` | C99 encrypted-vault ABI, libpq/libsodium implementation, BIP39 |
+| `storage/` | C++ storage API, migrations, repositories, cluster lifecycle, backups |
+| `cli/` | `oyama-hrt-cli` commands and process hardening |
+| `app/` | Qt 6/QML desktop shell |
+| `keyd/` | `oyama-keyd` reference daemon |
+| `deploy/xen/` | Reference Xen UI/key guest configuration |
+| `security/` | C99 security modules: mem, panic, capture, vchan, keyproto |
+| `third_party/` | Pinned source metadata and vendored build output (not committed) |
+| `man/` | Manual pages |
+| `docs/` | Repository documentation |
 
 ## Vault boundary
 
-PostgreSQL stores two application tables:
+The database never sees a plaintext record or the data encryption key. It sees:
 
-```sql
-vault_meta(
-  id boolean primary key default true check (id),
-  format_version integer not null,
-  kdf_algorithm text not null,
-  kdf_salt bytea not null,
-  kdf_opslimit bigint not null,
-  kdf_memlimit bigint not null,
-  record_algorithm text not null,
-  wrap_nonce bytea not null,
-  wrapped_dek bytea not null,
-  created_at bigint not null,
-  updated_at bigint not null
-);
+- `vault_meta` — one row with the format version, Argon2id parameters and salt,
+  AEAD algorithm, wrap nonce, and the wrapped data encryption key;
+- `vault_records(id uuid PRIMARY KEY, blob bytea)` — one authenticated,
+  versioned ciphertext blob per logical record.
 
-vault_records(
-  id uuid primary key,
-  blob bytea not null
-);
-```
+At setup:
 
-The legacy 0001/0002 tables remain in the schema for upgrade history, but the
-0.5.1 application does not read or write them.
-
-### Setup
-
-1. Generate a random 32-byte DEK and a 16-byte salt.
-2. Derive a 32-byte KEK from the seven-word phrase with Argon2id13
-   (`opslimit=3`, `memlimit=64 MiB`).
-3. Wrap the DEK with AES-256-GCM, or XChaCha20-Poly1305 when AES is not
-   available.
-4. Store the salt, KDF parameters, algorithm, nonce, and wrapped DEK in
+1. The application generates a random DEK.
+2. The recovery phrase is normalized and passed through Argon2id to derive a
+   KEK.
+3. The KEK wraps the DEK; the wrapped DEK and KDF parameters are stored in
    `vault_meta`.
+4. On unlock, the phrase derives the KEK, unwraps the DEK, and keeps it in
+   memory.
+5. On lock, the DEK is zeroed and freed.
 
-The DEK is allocated with `sodium_malloc`, zeroed on lock/close, and never
-crosses the C ABI. Changing the phrase derives a new KEK and re-wraps the same
-DEK; it does not re-encrypt every record.
+Record IDs remain clear so a record can be addressed. The UUID, format version,
+and algorithm are bound into the record AAD, so swapping ciphertexts between
+rows fails authentication.
 
-### Record format
+PostgreSQL cannot filter or sort encrypted payloads. Repositories scan the
+requested record kind, decrypt in memory, filter by mode, and sort there. This
+is intentionally simple for personal data volumes.
+
+## Local PostgreSQL
+
+- Unix-domain socket only; no TCP host is accepted.
+- Peer/ident authentication; no database password is stored or prompted.
+- One connection belongs to one thread.
+- Writes run in transactions.
+- The application-managed cluster is created with `initdb`, started and stopped
+  with `pg_ctl`, and listens with `listen_addresses = ''`.
+- The application never installs PostgreSQL packages.
+
+## Desktop shell
+
+`AppController` loads `AppConfig`, starts a managed cluster when needed, checks
+for legacy plaintext data before applying migrations, and shows the vault gate.
+Only after unlock does it open repositories through `VaultStore`, read the
+current mode's doses, convert them to `oyama_pk_dose`, and call
+`oyama_pk_simulate`.
+
+The QML shell is a single window with a sidebar, a page header, and Overview,
+Add dose, History, and Settings pages. The vault gate is drawn above the shell.
+The `full` profile adds the panic page and capture overlay.
+
+## Security profiles
+
+The profile is a compile-time choice:
+
+| Profile | Modules |
+| --- | --- |
+| `off` | Vault, idle lock; no compiler hardening or full-only modules |
+| `standard` | Vault, idle lock, compiler hardening, BIP39 |
+| `full` | All of `standard` plus panic lock, capture guard, `oyama-keyd` |
+
+`oyama-hrt-cli version --verbose` reports the profile. See [Security](Security)
+for behavior and limits.
+
+## Key isolation topology
+
+The `full` profile includes a reference two-guest topology:
 
 ```text
-u8 version | u8 alg | u8 nonce_len | u8 reserved
-nonce[nonce_len] | ciphertext | tag[16]
+dom0: Xen toolstack, optional display server
+  |
+  | vchan / Unix socket
+  v
+UI guest (oyama-ui): app, Qt, PostgreSQL client, capture guard; intended to hold no DEK
+  |
+  | PostgreSQL Unix socket
+  v
+Key guest (oyama-key): oyama-keyd, minimal rootfs; intended to own DEK and vault metadata
 ```
 
-The plaintext envelope is:
+The key protocol has a fixed 16-byte header, `OKEY` magic, little-endian
+integers, bounded operations, and a 1 MiB maximum frame. The reference
+deployment is under `deploy/xen/`. In 0.6.0 the application does not route every
+key operation through the daemon by default; treat the topology as a reference,
+not a hardened appliance. dom0 can read guest memory; real dom0 resistance
+requires SEV-SNP or TDX.
 
-```text
-u32 kind_len | kind | u64 updated_at_ms | u32 payload_len | payload
-```
+## Migrations
 
-The AAD binds `oyama-vault-record-v1`, the 16-byte row UUID, the format
-version, and the algorithm. Moving a blob to another row, or changing the
-ciphertext, fails authentication.
+Migrations live in `storage/migrations/` and are named `NNNN_name.sql`. The
+runner:
 
-The record kinds are `settings`, `preferences`, `dose_event`, `lab_result`,
-`dose_template`, `quick_dose`, `supply`, `plan_item`, and `tombstone`.
-Settings and preferences use fixed singleton UUIDs; other records use random
-UUIDs.
+1. loads and sorts files, rejecting malformed names and duplicate versions;
+2. takes `pg_advisory_xact_lock`;
+3. creates `schema_migrations` if needed;
+4. rejects an applied file whose checksum changed, or an applied version whose
+   file disappeared;
+5. applies every pending file in one transaction and records its checksum.
 
-## Data flow
-
-1. `AppController` loads the app config and starts the managed cluster if
-   needed.
-2. Legacy detection runs **before** migration 0003. A managed legacy cluster
-   enters the migration flow; an existing server is refused.
-3. `VaultStore` opens the database and reports `Uninitialized`, `Locked`, or
-   `Unlocked`.
-4. The QML gate shows setup, unlock, unavailable, or migrating.
-5. Repositories scan `vault_records`, decrypt, validate with strict codecs,
-   filter by mode, and sort in memory. SQL no longer participates in business
-   queries.
-6. Writes encode the record, seal it with the DEK, and upsert one row.
-
-This design trades SQL filtering for a small, auditable key boundary. Personal
-record counts are small enough that in-memory filtering is not a bottleneck.
-
-## Legacy migration
-
-The old cluster is read-only. The target is `<data_dir>-migrate`. The importer
-uses one target transaction, clears any previous partial attempt, copies every
-row, and verifies a canonical SHA-256 projection of logical records.
-
-Promotion uses directory names as the journal:
-
-- old only, no plaintext sibling: clean;
-- old + target, no plaintext sibling: target pending;
-- old + one plaintext sibling: promoted;
-- target only + one plaintext sibling: finish promotion;
-- more than one plaintext sibling or an ambiguous layout: manual review.
-
-All renames happen after both clusters are stopped. The old directory becomes
-`<data_dir>-plaintext-<UTC timestamp>`; the target becomes `<data_dir>`. The
-configuration file is not rewritten.
+Migrations are forward-only. A destructive change needs an export/rebuild plan;
+never edit an already-applied file.
 
 ## Backups
 
-`oyama-hrt-cli backup export` writes an `OYAMAEBK` v1 envelope:
+The CLI exports an encrypted `OYAMAEBK` v1 envelope by default, or the
+upstream-compatible `oyama-hrt-complete-backup` v1 JSON with `--plaintext`.
+Import validates the file and merges in one transaction. See
+[Backup Format](Backup-Format) for the envelope and merge rules.
 
-```text
-magic "OYAMAEBK" | version | alg | reserved
-u32 opslimit | u32 memlimit | salt[16] | nonce[12|24]
-ciphertext | tag[16]
-```
+## Legacy migration
 
-The AAD is the header through the nonce. Header fields, algorithm availability,
-nonce length, and KDF bounds are checked before Argon2id. The importer merges
-with the same last-write-wins and tombstone rules as the upstream JSON format.
+For a managed plaintext cluster, `db migrate-vault` creates a sibling cluster at
+`<data_dir>-migrate`, applies the vault schema, imports every row in one
+transaction, compares canonical SHA-256 digests, and promotes only after
+verification. The old directory is renamed to
+`<data_dir>-plaintext-<UTC timestamp>`. It is not erased.
 
-## Trust boundaries
+For an existing server, export with the old binary and import the JSON with
+`--plaintext`.
 
-- The Unix socket is the only database transport; no TCP listener is opened.
-- Peer authentication maps the database connection to the local account.
-- The recovery phrase is the only secret the user supplies; it must never be
-  logged, placed in argv, or copied to the clipboard by the application.
-- The database process sees ciphertext records, not the DEK.
-- A same-user process while unlocked is outside the vault's protection.
+## Build and supply chain
 
-See [Security](Security) for the threat model and [Developers](Developers) for
-module-level invariants.
+The default build uses system packages. `OYAMA_THIRD_PARTY=vendored` builds from
+pinned source archives with SHA-256 checksums; `scripts/bootstrap-third-party.sh`
+supports an offline cache. The generated CycloneDX SBOM is
+`third_party/sbom.json`. Qt 6.4 is the default; Qt 5.15.2 is an optional
+compatibility build. See [Building](Building) and [Dependencies](Dependencies).
+
+## Related pages
+
+- [Security](Security)
+- [Storage Schema](Storage-Schema)
+- [Backup Format](Backup-Format)
+- [Developers](Developers)
+- [Testing](Testing)

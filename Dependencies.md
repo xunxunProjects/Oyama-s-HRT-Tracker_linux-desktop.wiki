@@ -1,69 +1,191 @@
 # Dependencies
 
-This page describes version `0.5.1`.
+This page lists the build and runtime dependencies for 0.6.0. Package names
+change between releases; verify them with the platform's package manager. The
+commands below are known-good starting points, not a guarantee for every
+repository snapshot.
 
-## Runtime
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
-| Dependency | Minimum | Used for |
-| ---------- | ------- | -------- |
-| Linux, FreeBSD, OpenBSD | x86_64 | Supported desktop platforms |
-| Qt | 6.4 | Core, Qml, Quick, QuickControls2 |
-| libpq | 14 | PostgreSQL client |
-| PostgreSQL server | 14 | Local database, managed or existing |
-| libsodium | 1.0.18 | Argon2id, AES-256-GCM, XChaCha20-Poly1305, secure memory |
+## Common requirements
 
-The application has no account service, cloud API, telemetry endpoint, or
-network listener. It connects to PostgreSQL over a Unix socket only.
-
-## Build
-
-| Dependency | Minimum | Used for |
-| ---------- | ------- | -------- |
-| CMake | 3.21 | Configure and install |
-| Ninja | any recent | Recommended generator |
-| C compiler | C99 | PK core and vault ABI |
-| C++ compiler | C++20 | Storage, CLI, Qt shell |
-| nlohmann/json | 3.11 | JSON codecs and backups |
+| Dependency | Version | Purpose |
+| --- | --- | --- |
+| CMake | 3.21+ | Configure and build |
+| Ninja | current release | Default Makefile generator |
+| C compiler | C99 | PK core and security modules |
+| C++ compiler | C++11-compatible; default build requests C++20 | Desktop app and storage |
+| PostgreSQL | 14+ | Database server and libpq |
+| libsodium | 1.0.18+ | Vault encryption (Argon2id, AES-GCM, XChaCha20-Poly1305) |
+| nlohmann/json | 3.11+ | Storage and backup JSON parsing |
 | Bash | 4+ | Integration test scripts only |
-| Qt Test/QML test runner | Qt 6.4 | Optional UI tests |
+| Qt | 6.4+ | Core, Qml, Quick, QuickControls2 |
 
-On a distribution, install the development packages for libpq, libsodium, Qt 6,
-and nlohmann/json. The exact package names vary; see [Building](Building) for
-examples.
+`initdb`, `pg_ctl`, and `postgres` are needed for the application-managed local
+cluster and for integration tests. If they are not on `PATH`, pass the server
+binary directory explicitly:
 
-## Bundled assets
+```sh
+make test PG_BINDIR=/usr/local/pgsql/bin
+```
 
-- **Inter** for English and Russian UI text.
-- **Vazirmatn** for Persian and right-to-left layout.
-- Chinese text uses the system Noto Sans CJK; FreeBSD package `noto-sc`,
-  OpenBSD package `noto-cjk`.
+If Qt is missing, the desktop shell is skipped automatically. To build only the
+CLI and storage:
 
-## Word list
+```sh
+cmake -S . -B build -DOYAMA_BUILD_QT_SHELL=OFF
+```
 
-The paper recovery phrase uses the EFF long Diceware list (7,776 words),
-licensed CC BY 3.0:
+The source keeps a C++11 compatibility baseline and a C++11 compile check. The
+default CMake configuration requests C++20.
 
-<https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt>
+## Package names
 
-The list is stored at `vault/data/eff_long_wordlist.txt`; the generated C++
-array is `storage/src/passphrase_wordlist.cpp`.
+### Gentoo
 
-## Model credit
+```sh
+sudo emerge --ask dev-build/cmake dev-build/ninja dev-db/postgresql \
+  dev-qt/qtbase:6 dev-qt/qtdeclarative:6
+```
 
-The pharmacokinetic model is a C99 implementation derived from the upstream
-Oyama's HRT Tracker model by Laozhong (Xiaozhong). The upstream project is at
-<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker>. Numerical parity is
-checked with golden vectors and the comparison harness in `tools/compare/`.
+### Arch Linux
 
-## Supply-chain notes
+```sh
+sudo pacman -S --needed cmake ninja postgresql postgresql-libs \
+  qt6-base qt6-declarative
+```
 
-- The build does not download code at configure time.
-- PostgreSQL is used as a local process; the application does not ship a
-  database server binary.
-- Release artifacts are a Linux AppImage plus dynamically linked FreeBSD and
-  OpenBSD tarballs. The AppImage bundles Qt/QML, libpq, libsodium, harfbuzz, and
-  freetype; the host needs glibc 2.35+, libstdc++ 3.4.30+, X11/EGL/OpenGL, and
-  fontconfig. The BSD tarballs need matching Qt, libpq, and libsodium runtime
-  packages from the system.
-- Verify the release `SHA512SUMS` and its detached PGP signature before running
-  a downloaded binary.
+### Debian / Ubuntu
+
+```sh
+sudo apt install cmake ninja-build build-essential libpq-dev \
+  libsodium-dev nlohmann-json3-dev postgresql \
+  qt6-base-dev qt6-declarative-dev
+```
+
+### FreeBSD
+
+```sh
+sudo pkg install cmake ninja git-lite libsodium nlohmann-json \
+  postgresql18-client postgresql18-server \
+  qt6-base qt6-declarative noto-sc bash
+```
+
+`noto-sc` provides the Simplified Chinese UI font. A Plasma X11 session also
+needs `plasma6-kwin-x11`; `plasma6-kwin` alone provides only the Wayland
+compositor on FreeBSD.
+
+### OpenBSD
+
+```sh
+doas pkg_add cmake ninja libsodium nlohmann-json \
+  postgresql-client postgresql-server \
+  qt6-qtbase qt6-qtdeclarative noto-cjk bash
+```
+
+OpenBSD package names vary by release and repository. Build natively on an
+OpenBSD host or VM; do not run PostgreSQL test clusters as root.
+
+`pkg_add` accepts package names, not ports paths. Use `pkg_add nlohmann-json`,
+not `pkg_add textproc/nlohmann-json`.
+
+OpenBSD's base clang does not add `/usr/local/include` to the header search
+path. The project adds it in its OpenBSD CMake block, so the command above works
+as written. If you configure an older checkout and see `nlohmann/json.hpp` not
+found, add `-DCMAKE_CXX_FLAGS="-I/usr/local/include"`.
+
+### NetBSD
+
+NetBSD is not built for 0.6.0, but the source tree still supports it. See
+[NetBSD](NetBSD) for the current notice and source-build steps.
+
+```sh
+su -
+export PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0_2026Q3/All
+pkg_add cmake ninja-build pkgconf libsodium nlohmann-json \
+  postgresql18-client postgresql18-server \
+  qt6-qtbase qt6-qtdeclarative noto-cjk-fonts bash
+```
+
+The pkgsrc repository path is release-specific. The example is for NetBSD 11.0;
+use the matching `11.0_YYYYQn` directory for another release. NetBSD package
+archives use `.tgz` names but are XZ-compressed.
+
+Do not build or test as root: `initdb` refuses to run with root privileges. The
+integration suite starts several PostgreSQL clusters at once. Raise the SysV
+semaphore limits before running `make test`, and persist them in
+`/etc/sysctl.conf` if the VM will run the suite repeatedly:
+
+```sh
+sysctl -w kern.ipc.semmni=128
+sysctl -w kern.ipc.semmns=1024
+sysctl -w kern.ipc.semmnu=256
+```
+
+## Pinned versions for vendored builds
+
+`third_party/versions.cmake` pins the large dependencies by version and
+SHA-256:
+
+| Dependency | Version |
+| --- | --- |
+| Qt 6 | 6.4.3 |
+| Qt 5 | 5.15.2 (KDE patch collection) |
+| PostgreSQL | 14.18 |
+| libsodium | 1.0.20 |
+| nlohmann/json | 3.11.3 |
+| Xen | 4.17.5 |
+
+Build them with:
+
+```sh
+scripts/bootstrap-third-party.sh
+scripts/bootstrap-third-party.sh --offline
+scripts/verify-third-party.sh
+cmake -S . -B build-vendored -G Ninja \
+  -DOYAMA_THIRD_PARTY=vendored \
+  -DCMAKE_BUILD_TYPE=Release
+```
+
+The vendored prefix is `third_party/prefix` and is not committed. The default
+`OYAMA_THIRD_PARTY=system` uses distribution packages. The bootstrap script
+never runs `sudo`, never installs into `/usr`, and never contacts the network
+after the download step. `--with-xen` adds Xen for the `full` profile.
+
+## Runtime requirements
+
+- **Linux:** glibc, Qt runtime libraries, libpq 14+, and a local PostgreSQL
+  server.
+- **FreeBSD:** FreeBSD 15.x, Qt 6, libpq, PostgreSQL, and an X11 window manager
+  for the desktop shell.
+- **OpenBSD:** Qt 6, libpq, and PostgreSQL from the native package set.
+- **NetBSD:** NetBSD 11.0, Qt 6, libpq 14+, PostgreSQL 18 server and client from
+  pkgsrc, and an X11 window manager for the desktop shell (source build only for
+  0.6.0).
+
+The application is local-only: no account system, telemetry, or cloud sync. The
+managed cluster listens only on a Unix socket and does not open a TCP port.
+
+## Migration lookup
+
+Migrations are located in this order:
+
+1. `OYAMA_MIGRATIONS_DIR`
+2. the source-tree path recorded at build time
+3. `share/oyama-hrt/migrations` under the install prefix
+4. `storage/migrations` relative to the current directory
+
+For a relocatable release directory:
+
+```sh
+export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
+```
+
+## Related pages
+
+- [Building](Building)
+- [Installation](Installation)
+- [NetBSD](NetBSD)
+- [Testing](Testing)

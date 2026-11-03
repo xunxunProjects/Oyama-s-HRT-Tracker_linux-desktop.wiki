@@ -1,88 +1,95 @@
 # Recent updates
 
-## 0.5.1 patch release
+This page tracks recent user-visible changes. Detailed release notes are in
+[Release Notes](Release-Notes); the full history is in
+[`CHANGELOG.md`](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/blob/main/CHANGELOG.md).
 
-Released 2026-11-01. Patch release over 0.5.0.
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
-| Area | Change |
-| --- | --- |
-| Desktop | Align vault pages with the PR #10 design system. |
-| Build | Add a Makefile security-mode switch (`SECURITY=0/1`). |
-| Docs | Add cross-platform man pages. |
-| Desktop | Add XFCE/KDE desktop integration. |
-| Platform | Add NetBSD build and packaging support. |
-| Security | Harden backup handling and CLI secret exposure. |
-| Platform | Complete OpenBSD build and test support. |
+## 2026-11-03 — 0.6.0 released
 
-This page records user-visible changes and security-relevant fixes. It is
-updated from merged pull requests and release commits; open pull requests are
-called out explicitly and are not treated as shipped until they merge.
+The security-focused release. Nine platform archives plus a source tarball,
+signed with the release key.
 
-## 0.5.1 encrypted vault release train
+**Supply chain and profiles** — [#25](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/25)
 
-**Status:** released on 2026-11-01 as
-[v0.5.1](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.1).
-It was merged into `main` via
-[#16](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/16)
-on 2026-10-31.
+- Pinned Qt 6.4.3, Qt 5.15.2, PostgreSQL 14.18, libsodium 1.0.20,
+  nlohmann/json 3.11.3, and Xen 4.17.5 by version and SHA-256.
+- Added offline bootstrap, verification scripts, and a CycloneDX SBOM.
+- Added `off`, `standard`, and `full` security profiles.
 
-The release provides a Linux AppImage, FreeBSD 15.1 and OpenBSD 8.0 tarballs,
-the source archive, `BUILD-INFO.txt`, and `SHA512SUMS`, with detached PGP
-signatures and `public.asc`. See [Installation](Installation) for download and
-verification commands.
+**C++11 and Qt 5** — [#26](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/26)
 
-| Area | Change |
-| --- | --- |
-| Storage | Health records moved to the application-layer encrypted `vault_records` table; the database stores row IDs and ciphertext only. |
-| Cryptography | Argon2id13 (`3` ops, `64 MiB`) derives a KEK that wraps a random 32-byte DEK; records use AES-256-GCM or XChaCha20-Poly1305 with UUID-bound AAD. |
-| Recovery | Seven-word EFF paper phrase, three-position verification, no recovery service, no clipboard, no phrase on disk. |
-| Migration | Managed plaintext clusters import through a verified, atomic promotion; external clusters use the explicit plaintext JSON path. Interrupted promotion resumes from directory state. |
-| Backups | `OYAMAEBK` v1 encrypted exports by default; plaintext upstream JSON only with `--plaintext`; wrong phrase/tamper rejected before any database write. |
-| CLI | `vault status/setup/unlock-check/change-phrase`, `db migrate-vault`, and unlock-gated data commands. |
-| Desktop | Full-window vault gate, setup/unlock/lock pages, 15-minute inactivity lock reset by input, quit lock, and legacy migration progress/retry. |
-| Documentation | English README, design notes, security policy, vulnerability-report template, and this wiki. |
+- Added the compatibility layer under `include/oyama/compat/`.
+- Qt 6.4 remains the default; Qt 5.15.2 is optional.
 
-### Security fixes in the release
+**BIP39 phrases** — [#27](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/27)
 
-- Encrypted backup headers are bounded before Argon2id to avoid a malicious
-  file forcing unbounded CPU or memory use.
-- Backup import preserves per-key preference timestamps and custom keys.
-- Missing `vault_meta` with existing ciphertext is refused instead of silently
-  rebinding the vault to a new key.
-- JSON record repositories reject wrong-kind IDs instead of decoding or
-  deleting another record type.
-- Tombstones are unique per `(kind, record_id)`.
-- Legacy detection works against the 0001 schema before 0002 columns exist.
-- Interrupted promotion and leftover migration targets are recovered or
-  refused before a cluster is started.
+- New vaults use 24-word BIP39 mnemonics with 256 bits of entropy.
+- Existing vaults keep their old phrase.
 
-### Verification
+**Panic lock and memory hygiene** — [#28](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/28)
 
-- Linux release build: `ctest` 31/31 passed.
-- Linux ASan/UBSan build: `ctest` 31/31 passed; no project reports.
-- OpenBSD 8.0 release build: `ctest` 31/31 passed (156.11 s).
-- Manual offscreen `--self-test`: exit 0 on Linux, FreeBSD, and OpenBSD.
-- PK comparison: 36 scenarios, 413,323 fields, max relative error ~1.1e-15.
+- Secure zeroing, secure allocation, `mlock`, core-dump control, and
+  `MADV_DONTDUMP`.
+- Full-profile panic path with a solid gray screen.
 
-## 0.1.0 desktop UI
+**Capture guard** — [#29](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/29)
 
-Released 2026-10-30. The first complete desktop-interface milestone: warm
-sidebar layout, four languages (English, Simplified Chinese, Russian, Persian
-with RTL), bundled Inter and Vazirmatn fonts, the local C99 E2 curve, localized
-status keys, accessibility basics, and UI smoke tests. Storage was plaintext
-PostgreSQL; 0.5.1 replaces it with the encrypted vault.
+- Process watcher for known screenshot tools with environment overrides.
+- Full-profile black overlay; best-effort only.
 
-## How to verify a change
+**Xen key isolation** — [#30](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/pull/30)
 
-- Merged changes: `git log --oneline --decorate main`.
-- Release: check the tag or release page and the commit it points to.
-- Security: read the advisory or the linked fix commit; do not rely on this
-  page alone for a security decision.
-- Open work: use the pull request list and filter by `is:open`.
+- Versioned `OKEY` key protocol and 1 MiB frame limit.
+- Reference `oyama-keyd` Unix-socket daemon and `deploy/xen/` configuration.
+
+**Release engineering**
+
+- Nine archives: Linux, FreeBSD, and OpenBSD amd64, each in `off`, `standard`,
+  and `full`.
+- `SHA512SUMS` with ten entries and per-file signatures under `sigs/`.
+- `oyama-hrt-tracker-0.6.0-release.tar.gz` bundle for flat GitHub downloads.
+- `VERIFYING.md` and `NOTICE-NetBSD.md` documentation assets.
+- NetBSD is not built for 0.6.0; see [NetBSD](NetBSD).
+
+## 2026-11-01 — 0.5.1
+
+- Aligned vault pages with the PR #10 design system.
+- Added a Makefile security-mode switch (`SECURITY=0/1`).
+- Added cross-platform man pages.
+- Added XFCE/KDE desktop integration.
+- Added NetBSD build and packaging support.
+- Hardened backup handling and CLI secret exposure.
+- Completed OpenBSD build and test support.
+
+## 2026-11-01 — 0.5.0
+
+- First release with the application-layer encrypted vault.
+- Argon2id KEK; AES-256-GCM or XChaCha20-Poly1305 records; UUID-bound AAD.
+- Seven-word EFF paper recovery phrase (superseded for new vaults by BIP39 in
+  0.6.0; existing vaults keep their phrase).
+- Legacy plaintext migration with SHA-256 verification and atomic promotion.
+- Encrypted `OYAMAEBK` backups by default.
+- Vault-gated Qt/QML shell.
+
+## 2026-10-30 — 0.1.x milestones
+
+- 0.1.2: Qt 6.4 support and settings hover state.
+- 0.1.1: desktop UI overhaul with i18n, warm theme, and E2 chart.
+- 0.1.0: first desktop-interface milestone.
+
+## What to watch
+
+- [Release Notes](Release-Notes) for the complete 0.6.0 change list.
+- [Verification](Verification) for checksum and signature commands.
+- [NetBSD](NetBSD) for the platform status.
+- [Security](Security) for the profile and threat-model details.
 
 ## Related pages
 
-- [Release-Notes](Release-Notes)
+- [Release Notes](Release-Notes)
+- [Installation](Installation)
 - [Security](Security)
-- [Security-Researchers](Security-Researchers)
-- [Architecture](Architecture)

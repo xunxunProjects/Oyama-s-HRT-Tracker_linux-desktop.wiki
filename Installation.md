@@ -1,241 +1,209 @@
 # Installation
 
-This page describes version `0.5.1` of the Linux/BSD desktop application.
+This page describes the prebuilt 0.6.0 archives for Linux, FreeBSD, and
+OpenBSD. To build from source instead, see [Building](Building). For package
+names and runtime libraries, see [Dependencies](Dependencies).
 
-## Release downloads
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
-The release page is:
+## What 0.6.0 ships
 
-<https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.5.1>
+The release contains **nine platform archives** and one source tarball:
 
-It provides:
+| Platform | Architecture | Archive pattern |
+| --- | --- | --- |
+| Linux | x86-64 / amd64 | `oyama-hrt-tracker-0.6.0-linux-amd64-<profile>.tar.gz` |
+| FreeBSD | amd64 | `oyama-hrt-tracker-0.6.0-freebsd-amd64-<profile>.tar.gz` |
+| OpenBSD | amd64 | `oyama-hrt-tracker-0.6.0-openbsd-amd64-<profile>.tar.gz` |
 
-```text
-oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
-oyama-hrt-tracker-0.5.1-freebsd-amd64.tar.gz
-oyama-hrt-tracker-0.5.1-openbsd-amd64.tar.gz
-oyama-hrt-0.5.1-src.tar.gz
-BUILD-INFO.txt
-SHA512SUMS
-public.asc
-*.sig
-```
+`<profile>` is `off`, `standard`, or `full`. `standard` is the default and the
+right choice for most users.
 
-The FreeBSD and OpenBSD archives contain a platform directory with:
+NetBSD is **not built for 0.6.0**. See [NetBSD](NetBSD) for the reason and the
+source-build path.
 
-```text
-bin/oyama-hrt-app
-bin/oyama-hrt-cli
-share/oyama-hrt/migrations/
-LICENSE
-README.md
-SECURITY.md
-THIRD_PARTY_NOTICES.md
-ldd.txt
-runtime.txt
-```
+Download from the
+[0.6.0 release page](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/releases/tag/v0.6.0).
+The release also publishes:
 
-Linux is distributed as an AppImage. FreeBSD and OpenBSD are dynamically
-linked tarballs and cannot be moved between operating systems.
+- `oyama-hrt-tracker-0.6.0.tar.gz` — the source tree used to build every binary.
+- `SHA512SUMS` — ten SHA-512 entries: nine archives and the source tarball.
+- Inside the bundle, `sigs/` — per-file ASCII-armoured detached signatures
+  mirroring the release tree.
+- `oyama-hrt-tracker-0.6.0-release.tar.gz` — a single bundle containing the
+  complete release directory, including `README.md`, `VERIFYING.md`,
+  `NOTICE-NetBSD.md`, and `RELEASE-NOTES-0.6.0.md`.
+- `VERIFYING.md`, `NOTICE-NetBSD.md`, and `RELEASE-NOTES-0.6.0.md` are also
+  attached as individual release assets.
 
-## Verify the download
+Do not install a binary that you have not verified. The exact commands are in
+[Verification](Verification).
 
-Download `public.asc`, `SHA512SUMS`, `SHA512SUMS.sig`, and the artifacts you
-want into one directory. Then verify the checksum manifest and its signature:
+## What is inside an archive
 
-```sh
-gpg --import public.asc
-gpg --verify SHA512SUMS.sig SHA512SUMS
-sha512sum -c SHA512SUMS     # Linux
-sha512 -c SHA512SUMS        # FreeBSD / OpenBSD
-```
-
-Signing key fingerprint:
+Every archive is flat: extracting it creates the files directly in the current
+directory. `off` and `standard` contain:
 
 ```text
-D8673DAE5E8222E597564DC20BAE60175E7820DB
-xunxunProjects (GPG signing key for xunxunProjects) <project@mahiro.uk>
+oyama-hrt-cli
+oyama-hrt-app
+oyama-hrt-cli.1
+oyama-hrt-app.1
 ```
 
-The individual artifacts also have detached PGP signatures, for example:
+`full` contains the same four files plus:
 
-```sh
-gpg --verify oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage.sig \
-  oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
+```text
+oyama-keyd
 ```
 
-`SHA512SUMS` covers the release artifacts, not `public.asc` or the `.sig`
-files themselves.
+`oyama-keyd` is the reference key-guest daemon. It is only present in `full`.
+A normal desktop installation does not need to run it; the Xen deployment in
+`deploy/xen/` is optional and only relevant if you are building that topology.
 
-## Runtime dependencies
+## Install a release archive
 
-### Linux AppImage
+1. Download the archive for your platform and profile.
+2. Verify it as described in [Verification](Verification).
+3. Extract it in an empty directory:
 
-- x86_64 Linux with glibc 2.35 or newer and libstdc++ 3.4.30 or newer;
-- X11/EGL/OpenGL and fontconfig from the host;
-- PostgreSQL server 14 or newer for a managed cluster.
+   ```sh
+   mkdir oyama-0.6.0
+   cd oyama-0.6.0
+   tar xzf ../oyama-hrt-tracker-0.6.0-linux-amd64-standard.tar.gz
+   ```
 
-The AppImage bundles Qt 6, the QML modules, libpq, libsodium, harfbuzz, and
-freetype. Make it executable and run it:
+4. Install the binaries and manual pages:
 
-```sh
-chmod +x oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
-./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage
-```
+   ```sh
+   sudo install -m 0755 oyama-hrt-cli /usr/local/bin/
+   sudo install -m 0755 oyama-hrt-app /usr/local/bin/
+   sudo install -m 0644 oyama-hrt-cli.1 oyama-hrt-app.1 /usr/local/share/man/man1/
+   ```
 
-The AppImage also dispatches CLI commands through `--cli`:
+5. For a `full` archive only, install the key daemon if you are deploying the
+   reference key-guest topology:
 
-```sh
-./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage --cli version
-```
+   ```sh
+   sudo install -m 0755 oyama-keyd /usr/local/bin/
+   ```
 
-### FreeBSD
+6. Confirm the binary and profile:
 
-- FreeBSD 15.x on x86_64;
-- Qt 6.4 or newer, including the QML/Quick runtime;
-- libpq 14 or newer;
-- libsodium 1.0.18 or newer;
-- PostgreSQL server 14 or newer;
-- `plasma6-kwin-x11` for a Plasma X11 session;
-- `noto-sc` for Simplified Chinese text.
+   ```sh
+   oyama-hrt-cli version --verbose
+   ```
 
-### OpenBSD
+   Expected first line: `oyama-hrt-cli 0.6.0`. The second line reports
+   `security-profile: off`, `standard`, or `full` and must match the archive you
+   installed.
 
-- OpenBSD 8.0 on x86_64;
-- Qt 6.4 or newer, including the QML/Quick runtime;
-- libpq 14 or newer;
-- libsodium 1.0.18 or newer;
-- PostgreSQL server 14 or newer;
-- `noto-cjk` for Chinese text;
-- XFCE is the tested OpenBSD desktop session.
+If you install to a different prefix, adjust `PATH` and `MANPATH`, or run the
+binaries directly from the extracted directory.
 
-Check missing shared libraries with `ldd ./bin/oyama-hrt-app` after extracting
-the FreeBSD or OpenBSD archive.
+## Runtime requirements
 
-## Extract a BSD package
+The binaries are native builds and are **not interchangeable** between Linux,
+FreeBSD, and OpenBSD. Each platform needs its own matching runtime packages.
 
-```sh
-tar -xzf oyama-hrt-tracker-0.5.1-freebsd-amd64.tar.gz
-cd freebsd
-```
+- **Linux:** glibc, Qt runtime libraries, libpq 14+, and a local PostgreSQL
+  server.
+- **FreeBSD:** Qt 6, libpq, PostgreSQL, and an X11 session for the desktop
+  shell.
+- **OpenBSD:** Qt 6, libpq, and PostgreSQL from the native package set.
 
-or, on OpenBSD:
+The Qt shell needs Qt 6.4+ with Core, Qml, Quick, and QuickControls2. A Qt
+5.15.2 compatibility build is possible from source but is not the default.
+PostgreSQL server 14+ is required for the database and for the integration
+tests. `initdb`, `pg_ctl`, and `postgres` must be on `PATH` or supplied with
+`--pg-bin-dir` if you use an application-managed cluster.
 
-```sh
-tar -xzf oyama-hrt-tracker-0.5.1-openbsd-amd64.tar.gz
-cd openbsd
-```
-
-Set the migration directory for a tarball run:
-
-```sh
-export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
-```
-
-The AppImage sets its own migration directory automatically.
-
-## Migration files
-
-The application searches for migrations in this order:
-
-1. `OYAMA_MIGRATIONS_DIR`;
-2. the source-tree path recorded at build time;
-3. `share/oyama-hrt/migrations` under the install prefix;
-4. `storage/migrations` relative to the current directory.
+The exact package names and platform notes are in [Dependencies](Dependencies).
 
 ## First run
 
-1. Initialise the database:
+The desktop application reads the same configuration as the CLI. Configure the
+database first:
 
 ```sh
-./bin/oyama-hrt-cli db setup
+# Interactive: choose an existing local server or a managed cluster.
+oyama-hrt-cli db setup
 ```
 
-For the AppImage:
+For scripts, select a backend explicitly:
 
 ```sh
-./oyama-hrt-tracker-0.5.1-linux-x86_64.AppImage --cli db setup
+# Existing local PostgreSQL server.
+oyama-hrt-cli --socket-dir /run/postgresql db setup --existing --yes
+
+# Application-managed cluster.
+oyama-hrt-cli db setup --managed --yes
 ```
 
-The setup wizard offers an existing local PostgreSQL server or an
-application-managed cluster. The application connects only through a Unix
-socket, opens no TCP port, and does not store a database password.
-
-2. Start the application:
+Then create the encrypted vault:
 
 ```sh
-./bin/oyama-hrt-app
+oyama-hrt-cli vault setup
 ```
 
-or run the AppImage directly.
+The interactive setup generates a 24-word BIP39 recovery phrase, prints it
+once, and asks you to re-enter three positions. Write it on paper and keep it
+offline. There is no password reset, recovery key, escrow, or back door.
 
-3. On the vault setup screen, write down the seven-word recovery phrase. It is
-   displayed once. The application asks you to confirm three randomly chosen
-   words and to acknowledge that there is no recovery service.
-
-The phrase is the only way to decrypt the vault. Do not store it in a shell
-history, an environment variable, a screenshot, or a password manager unless
-you have made a deliberate, offline decision to do so. There is no escrow and
-no back door.
-
-Common checks:
+Start the application:
 
 ```sh
-./bin/oyama-hrt-cli db cluster-status
-./bin/oyama-hrt-cli db ping
-./bin/oyama-hrt-cli db status
-./bin/oyama-hrt-cli vault status
+oyama-hrt-app
 ```
 
-For the AppImage, add `--cli` before the subcommand.
+If the vault does not exist yet, the application shows the vault setup gate.
+If the database is not configured, it asks you to run `oyama-hrt-cli db setup`.
 
-## Configuration
+## Choosing a profile
 
-The configuration file is:
+| Profile | Use it when |
+| --- | --- |
+| `off` | You are debugging or testing and accept that optional hardening is absent. |
+| `standard` | Normal personal use. This is the default. |
+| `full` | You want the panic lock, capture guard, and `oyama-keyd` reference deployment. |
 
-```text
-$XDG_CONFIG_HOME/oyama-hrt/config
-```
+`full` includes best-effort features, not guarantees. Read [Security](Security)
+before relying on them.
 
-If `XDG_CONFIG_HOME` is unset, the default is
-`~/.config/oyama-hrt/config`, mode `0600`. The managed data directory is
-`$XDG_DATA_HOME/oyama-hrt/pgdata`, mode `0700`, and the socket directory is
-under `$XDG_RUNTIME_DIR/oyama-hrt` when available.
+## Upgrading from 0.5.x
 
-The managed cluster keeps running when the application exits. Stop it with:
+1. Export an encrypted backup with the old binary and confirm that the phrase
+   opens it.
+2. Install the 0.6.0 archive for the same platform and profile.
+3. Run `oyama-hrt-cli version --verbose` and confirm `0.6.0` plus the expected
+   profile.
+4. Open the application and unlock with the existing phrase.
 
-```sh
-./bin/oyama-hrt-cli db stop
-```
+Existing vaults keep their original recovery phrase. The BIP39 change applies
+to new vaults; `vault change-phrase` may upgrade a vault, but no migration is
+forced. There is no storage-format break in 0.6.0.
 
-## Upgrading from a plaintext release
+## Uninstall
 
-The first managed start detects legacy plaintext data before applying the vault
-schema. If the data is in a managed cluster, the application asks for a new
-recovery phrase and migrates it into an encrypted target. The old directory is
-kept as `<data_dir>-plaintext-<UTC timestamp>` after verification.
+Remove the installed binaries and manual pages. The database and configuration
+are separate:
 
-If the backend is an existing server, automatic migration is refused. Export
-the old JSON with the previous binary and import it into a new vault:
+- configuration: `$XDG_CONFIG_HOME/oyama-hrt/config`, default
+  `~/.config/oyama-hrt/config`;
+- managed cluster: `$XDG_DATA_HOME/oyama-hrt/pgdata`, default
+  `~/.local/share/oyama-hrt/pgdata`.
 
-```sh
-./bin/oyama-hrt-cli backup import old.json --plaintext --phrase-stdin
-```
+Deleting those directories destroys the local data. It is not guaranteed
+erasure on SSDs, copy-on-write filesystems, snapshots, or backups. Keep the
+recovery phrase only if you still have an encrypted backup you may need.
 
-Deleting the old plaintext directory is not guaranteed erasure on SSDs,
-copy-on-write filesystems, snapshots, RAID, or backups. Full-disk encryption
-and destruction of the old medium are the only reliable remedies.
+## Related pages
 
-## BSD notes
-
-FreeBSD 15.x with Qt 6.4+ has been built and tested. Plasma X11 needs
-`plasma6-kwin-x11`; `plasma6-kwin` alone provides only a Wayland compositor.
-For Chinese text, install `noto-sc`. The bundled Inter and Vazirmatn fonts cover
-English, Russian, and Persian.
-
-OpenBSD 8.0 with Qt 6.11 has been built and tested with 31/31 CTest passing.
-XFCE is the tested session; install `noto-cjk` for Chinese text. The OpenBSD
-package uses the system Qt, libpq, and libsodium libraries.
-
-Wayland support depends on the Qt and compositor versions; X11 is the
-recommended BSD session for this release.
+- [Verification](Verification)
+- [Building](Building)
+- [Dependencies](Dependencies)
+- [Usage](Usage)
+- [Troubleshooting](Troubleshooting)
+- [NetBSD](NetBSD)

@@ -1,23 +1,40 @@
-**Start by role**
+**Oyama's HRT Tracker 0.6.0**
 
 - [Home](Home)
-- [Usage](Usage)
+- [Support](Support)
 - [Installation](Installation)
 - [Building](Building)
-- [Developers](Developers)
-- [Security researchers](Security-Researchers)
-- [Vulnerability report templates](Security-Reporting)
-- [AI and contributors](AI-Contributors)
+- [Dependencies](Dependencies)
+
+**Using the app**
+
+- [Usage](Usage)
+- [User Guide](User-Guide)
+- [CLI Reference](CLI-Reference)
+- [Troubleshooting](Troubleshooting)
+- [FAQ](FAQ)
+
+**Security**
+
+- [Security](Security)
+- [Security Reporting](Security-Reporting)
+- [Security Researchers](Security-Researchers)
+- [Verification](Verification)
 
 **Reference**
 
 - [Architecture](Architecture)
-- [CLI reference](CLI-Reference)
-- [Storage schema](Storage-Schema)
-- [Backup format](Backup-Format)
+- [Storage Schema](Storage-Schema)
+- [Backup Format](Backup-Format)
 - [Testing](Testing)
-- [Dependencies](Dependencies)
-- [Security](Security)
-- [Release notes](Release-Notes)
-- [Recent changes](Recent-Updates)
-- [Troubleshooting](Troubleshooting)
+- [Release Notes](Release-Notes)
+- [Recent Updates](Recent-Updates)
+
+**Contributing**
+
+- [Developers](Developers)
+- [AI Contributors](AI-Contributors)
+
+**Platforms**
+
+- [NetBSD](NetBSD)

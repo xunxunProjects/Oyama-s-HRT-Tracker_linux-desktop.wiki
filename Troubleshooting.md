@@ -1,232 +1,238 @@
 # Troubleshooting
 
-Start with the symptom. If the problem is a suspected security defect, do not
-post details in an issue; use the private advisory link in [Security](Security).
+> ## Read this before asking anyone
+>
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.**
+>
+> The developer does not provide individual support, private troubleshooting,
+> or data recovery. Start with `man oyama-hrt-cli`, `man oyama-hrt-app`, the
+> [repository docs](https://github.com/xunxunProjects/Oyama-s-HRT-Tracker_linux-desktop/tree/main/docs),
+> this page, and [FAQ](FAQ). Only then open a GitHub issue with the information
+> listed in [Support](Support). Security vulnerabilities go through
+> [Security Reporting](Security-Reporting), never a public issue.
 
-## The app shows “Database not configured”
-
-Initialize the local database first:
-
-```sh
-./bin/oyama-hrt-cli db setup
-./bin/oyama-hrt-cli db ping
-./bin/oyama-hrt-cli db status
-```
-
-The app never writes a dose while the database is unavailable, so the save
-buttons stay disabled until the connection works.
-
-## The app cannot find the migrations
-
-The lookup order is:
-
-1. `OYAMA_MIGRATIONS_DIR`;
-2. the source-tree path recorded at build time;
-3. `share/oyama-hrt/migrations` under the install prefix;
-4. `storage/migrations` relative to the current directory.
-
-For a release archive, point at the bundled directory explicitly:
+## First checks
 
 ```sh
-export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
-./bin/oyama-hrt-app
+oyama-hrt-cli version --verbose
+oyama-hrt-cli db cluster-status
+oyama-hrt-cli db ping
+oyama-hrt-cli db status
 ```
 
-## “Could not load the Qt platform plugin xcb”
+The first command must report `oyama-hrt-cli 0.6.0` and your profile. If it
+reports a different version, you are running a different binary or an old
+install. Use `command -v oyama-hrt-cli` and `command -v oyama-hrt-app` to see
+which files are being executed.
 
-The Qt X11 platform plugin is missing. Install the distribution package:
+## The application says it has no database
+
+Symptom: the shell loads but asks you to run `oyama-hrt-cli db setup`.
+
+Cause: no configuration was found at
+`$XDG_CONFIG_HOME/oyama-hrt/config` (default `~/.config/oyama-hrt/config`), or
+the configured backend cannot be reached.
+
+Fix:
 
 ```sh
-# Arch
-sudo pacman -S qt6-wayland qt6-base
-
-# Debian / Ubuntu
-sudo apt install qt6-qpa-plugins
-
-# Fedora
-sudo dnf install qt6-qtbase-gui
+oyama-hrt-cli db setup
 ```
 
-Without a display, verify that the binary itself starts:
+Use `--existing` for a server you already run, or `--managed` for an
+application-managed cluster. Check the result with `db cluster-status`.
+
+## `no local PostgreSQL socket was found`
+
+The CLI could not find a local server socket and the PostgreSQL server tools
+were not available.
+
+- If you already run PostgreSQL, pass the socket directory explicitly:
+  `oyama-hrt-cli --socket-dir /run/postgresql db setup --existing`.
+- If you want a managed cluster, install the PostgreSQL server package so that
+  `initdb`, `pg_ctl`, and `postgres` are on `PATH`, or pass
+  `--pg-bin-dir /path/to/postgres/bin`.
+- The application never installs PostgreSQL packages automatically.
+
+## `PostgreSQL server tools were not found`
+
+`initdb`, `pg_ctl`, or `postgres` is missing from `PATH`. Install the server
+package, or pass the binary directory:
 
 ```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  ./bin/oyama-hrt-app --self-test
+oyama-hrt-cli --pg-bin-dir /usr/local/pgsql/bin db setup --managed --yes
 ```
 
-## The vault asks for a recovery phrase and I lost it
+Set `PG_BINDIR` as an alternative for tests and managed-cluster commands.
 
-There is no recovery path. The phrase wraps the data-encryption key; without
-it the records cannot be decrypted. Do not run `vault setup` on the same
-cluster hoping to recover them: setup creates a new key and does not decrypt
-the old rows.
-
-If you still have a backup, restore it with its backup phrase on a fresh
-cluster. If you do not, the encrypted records are unrecoverable by design.
-
-## The vault says “corrupt” or the database has records but no metadata
-
-A missing `vault_meta` row with existing `vault_records` is a corruption
-signal, not a first-run state. Do not initialize a new vault over it. Restore
-a database backup that includes both tables, or restore an encrypted backup.
-The application refuses setup in this state on purpose.
-
-## The vault is locked sooner than expected
-
-The desktop app locks after 15 minutes without keyboard, pointer, wheel, or
-touch activity. Moving the mouse, typing, scrolling, or switching pages
-resets the timer. Locking also happens when the application quits or the
-window closes. This is deliberate; there is no “never lock” setting.
-
-## The app says migration is pending or the target directory is left over
-
-A managed plaintext cluster is migrated into `<data_dir>-migrate` first. The
-old directory is not modified until verification and promotion succeed.
-
-- If the old directory is still present and a target directory exists from a
-  failed attempt, the app discards the target and asks for the phrase again.
-  The old data is untouched.
-- If the old directory is missing and a target plus a
-  `<data_dir>-plaintext-*` sibling are present, the app completes the
-  interrupted rename after verifying the target vault.
-- If more than one plaintext sibling or another ambiguous state is present,
-  the app refuses to guess. Inspect the sibling directories by hand and keep
-  a copy before changing anything.
-
-CLI recovery has the same state table:
+## The managed cluster will not start
 
 ```sh
-./bin/oyama-hrt-cli db migrate-vault --yes --phrase-stdin
+oyama-hrt-cli db cluster-status
+oyama-hrt-cli db stop
+oyama-hrt-cli db start
 ```
 
-The old plaintext directory is printed on success. Deleting it is not
-guaranteed erasure on SSDs, copy-on-write filesystems, snapshots, RAID, or
-backups. Full-disk encryption and destruction of the old medium are the only
-reliable remedies.
+Check that the data directory and socket directory are writable by your user.
+The managed cluster lives under `$XDG_DATA_HOME/oyama-hrt/pgdata` (default
+`~/.local/share/oyama-hrt/pgdata`) and listens on
+`$XDG_RUNTIME_DIR/oyama-hrt` (fallback `$XDG_DATA_HOME/oyama-hrt/run`). It uses
+peer authentication and does not open TCP.
 
-## `db migrate-vault` says the phrase is required
+Do not run the cluster or the tests as root; `initdb` refuses root.
 
-The migration command needs the old vault phrase on standard input, not in
-argv:
+## `vault is not initialized`
+
+The database exists but no vault has been created. Run:
 
 ```sh
-printf '%s\n' "$PHRASE" | \
-  ./bin/oyama-hrt-cli db migrate-vault --yes --phrase-stdin
+oyama-hrt-cli vault setup
 ```
 
-If the migration is already promoted, the command is idempotent and only
-prints the plaintext sibling path and the deletion warning.
+Write down the 24-word phrase. There is no recovery service.
 
-## An encrypted backup will not open
+## `vault is locked; pass --phrase-stdin`
 
-Encrypted backups use the phrase that was supplied when the file was created.
-A different phrase fails before any database write. Check which phrase you
-used; there is no recovery phrase for a backup.
-
-For a file written by an older release, the upstream plaintext format is still
-accepted only when the command says `--plaintext`:
+The command needs the vault phrase. Put the global option **before** the
+command:
 
 ```sh
-./bin/oyama-hrt-cli backup import old.json --plaintext --phrase-stdin
+oyama-hrt-cli --phrase-stdin settings show
 ```
 
-Do not pass `--plaintext` for an `OYAMAEBK` file.
-
-## A backup import says a category is blocked
-
-The merge uses last-writer-wins stamps and refuses to guess when two records
-with the same stamp have different content. Preview first:
+For interactive use:
 
 ```sh
-./bin/oyama-hrt-cli backup preview backup.oyama
+read -r -s -p 'Vault phrase: ' VAULT_PHRASE; echo
+printf '%s\n' "$VAULT_PHRASE" | oyama-hrt-cli --phrase-stdin settings show
+unset VAULT_PHRASE
 ```
 
-Resolve the duplicate by choosing the copy you want to keep, or export a fresh
-backup from the source and import that. Do not edit ciphertext by hand.
+A phrase passed after `settings` or `doses` is not a global option and will be
+rejected as an unknown option. `db migrate-vault`, `vault`, and `backup`
+subcommands accept some phrase options after the subcommand, but the portable
+form is before the command.
 
-## The managed cluster is still running after the app exits
+## The phrase is rejected
 
-The application-managed PostgreSQL cluster is intentionally left running so
-the next launch is fast. Stop it explicitly:
+- Check word order, spelling, and whitespace. The parser normalizes whitespace
+  and lowercases ASCII before validation.
+- A new vault phrase is exactly 24 BIP39 words; 12 or 25 words are rejected.
+- Existing vaults keep their original phrase. Do not assume an old vault uses
+  BIP39.
+- There is no phrase reset, hint, lockout bypass, or developer recovery. If the
+  phrase is lost, the data is lost.
+
+If you still have an encrypted backup and the phrase that opens it, restore from
+that backup rather than repeatedly guessing. If you do not have either, stop and
+treat the data as unrecoverable.
+
+## Backup import says the file is not encrypted
+
+Plaintext upstream JSON requires an explicit flag:
 
 ```sh
-./bin/oyama-hrt-cli db stop
+oyama-hrt-cli --phrase-stdin backup import old.json --plaintext
 ```
 
-The app does not open a TCP port; the cluster listens on a local Unix socket
-only.
+Encrypted `OYAMAEBK` files are auto-detected. `--dry-run` previews without
+writing. A wrong phrase or tampered file is rejected before the database is
+written.
 
-## Tests skip with “PostgreSQL server tools not found”
+## Backup import is blocked in one category
 
-Pass the directory containing `initdb`, `pg_ctl`, and `createdb`:
+The merge validates each category independently. A blocked category leaves
+local data untouched while other categories may still merge. Read the
+`blocked`, `missing`, and `issue` lines in the preview. Quick doses, supplies,
+and plan items have no upstream timestamps; an incoming ID that already exists
+locally blocks that category rather than overwriting silently.
+
+Run `backup preview` first and keep a fresh encrypted export before importing.
+
+## `db migrate-vault` refuses to run
+
+`db migrate-vault` only supports an application-managed cluster. For an existing
+server, export with the old binary and import the JSON:
 
 ```sh
-PG_BINDIR=/usr/lib/postgresql/18/bin \
-  ctest --test-dir build --output-on-failure
+oyama-hrt-cli --phrase-stdin backup import old.json --plaintext
 ```
 
-A skipped integration test is not a pass. Install the PostgreSQL server
-package or point `PG_BINDIR` at a complete server build.
+The command also refuses if the old cluster already contains a vault, if no
+legacy plaintext data is found, or if the migration directory state needs
+manual inspection. Do not delete anything until you have read the printed path
+and warning.
 
-## FreeBSD shows Chinese text as boxes
+After a successful migration, the old directory is renamed to
+`<data_dir>-plaintext-<UTC timestamp>`. It is still plaintext. Deleting it is not
+guaranteed erasure on SSDs, copy-on-write filesystems, snapshots, or backups.
+`--purge-old <exact path>` requires `--yes` and only deletes that exact path.
 
-Install the CJK font package and refresh the font cache:
+## Build fails because Qt is missing
+
+The Qt shell is optional. Build the CLI and storage without it:
 
 ```sh
-pkg install noto-sc
-fc-cache -f
-fc-list :lang=zh
+cmake -S . -B build -G Ninja -DOYAMA_BUILD_QT_SHELL=OFF
 ```
 
-The FreeBSD package name is `noto-sc`; `font-noto-cjk` is not the ports name.
+For the shell, install Qt 6.4+ with Core, Qml, Quick, and QuickControls2. See
+[Dependencies](Dependencies). A Qt 5.15.2 build requires
+`-DOYAMA_QT_MAJOR=5` and the matching Qt 5 development packages.
 
-## FreeBSD Plasma X11 shows only a black screen and a cursor
+## OpenBSD cannot find `nlohmann/json.hpp`
 
-`plasma6-kwin` provides the Wayland compositor on FreeBSD. An X11 session also
-needs:
+The OpenBSD CMake block adds `/usr/local/include` to the header search path.
+If you configure an older checkout or a custom build, add:
 
 ```sh
-pkg install plasma6-kwin-x11
+-DCMAKE_CXX_FLAGS="-I/usr/local/include"
 ```
 
-Log out and back in, then confirm `kwin_x11` is running. X11 is the recommended
-session; Wayland support depends on the Qt and KWin versions.
+Use `pkg_add nlohmann-json`, not a ports path.
 
-## The binary reports missing shared libraries on another machine
+## Integration tests skip
 
-The Linux release is an AppImage and bundles Qt/QML, libpq, libsodium, and
-the font stack. The FreeBSD and OpenBSD release tarballs are dynamically
-linked; check missing libraries with:
+Exit code `77` means the PostgreSQL server tools were unavailable. CTest
+reports the test as skipped. Install the server package or set:
 
 ```sh
-ldd bin/oyama-hrt-app | grep 'not found'
+PG_BINDIR=/path/to/postgres/bin ctest --test-dir build --output-on-failure
 ```
 
-The BSD target machine needs a compatible Qt 6 runtime, libpq 14+, and
-libsodium. Build from source if you do not want to manage those dependencies.
+Tests create throwaway clusters under `TMPDIR`. If a test reports stale state
+such as `schema_migrations already exists` or `managed legacy data must start
+uninitialized`, rerun with a clean `TMPDIR` and make sure `OYAMA_CONFIG_FILE` is
+not exported with a stale value. Use `ctest --test-dir build -V` for details.
 
-## The sidebar leaves a hover artifact
+## NetBSD binaries are missing
 
-This was fixed in `7fcff39`; use a current build. If a whole-window repaint
-problem remains, try the software renderer:
+NetBSD is not built for 0.6.0. The developer's NetBSD virtual machine fell
+asleep on the floor; it is lying there not answering, and the developer is
+gently coaxing it back awake. Build from source using [Building](Building), or
+see [NetBSD](NetBSD). Do not file a bug asking for a 0.6.0 NetBSD binary; the
+omission is intentional and documented.
+
+## Capture guard or panic lock does nothing
+
+Both are `full`-profile features. Check:
 
 ```sh
-QT_QUICK_BACKEND=software ./bin/oyama-hrt-app
+oyama-hrt-cli version --verbose
 ```
 
-## Persian is not right-to-left
+If the profile is `off` or `standard`, those symbols are not in the build. The
+capture guard is best-effort and only covers the application window. The panic
+lock is a response path, not a screenshot prevention mechanism. See
+[Security](Security).
 
-Use Qt 6.4 or newer and select فارسی on the first-run screen. The navigation
-mirrors to the right and page layouts become RTL; the chart itself stays
-left-to-right so the time axis remains readable.
+## Where to go next
 
-## Does any data leave the machine?
-
-No. There is no account, telemetry, analytics, or cloud sync. The app talks to
-a local PostgreSQL server over a Unix socket and writes local backups only.
-
-## Can I use the model output as medical advice?
-
-No. The curve and readings are estimates from a local pharmacokinetic model.
-They are not a diagnosis or a dosing instruction. Discuss changes with a
-clinician and use laboratory results where available.
+- [FAQ](FAQ)
+- [Support](Support)
+- [Security Reporting](Security-Reporting)
+- [Installation](Installation)
+- [Building](Building)
+- [Testing](Testing)

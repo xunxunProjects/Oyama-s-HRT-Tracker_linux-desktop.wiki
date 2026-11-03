@@ -1,178 +1,212 @@
 # Building from source
 
-This page describes version `0.5.1`.
+These instructions build Oyama's HRT Tracker 0.6.0 on Linux, FreeBSD, or
+OpenBSD. Build natively on the target platform; a Linux binary is not evidence
+that a BSD build works. NetBSD is not shipped for 0.6.0 but the source tree
+still supports it; see [NetBSD](NetBSD).
+
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
 ## Requirements
 
-- CMake 3.21 or newer;
-- Ninja or another CMake generator;
-- C99 and C++20 compilers;
-- libpq 14 or newer;
-- libsodium 1.0.18 or newer;
-- nlohmann/json 3.11 or newer;
-- PostgreSQL server 14 or newer for the database and integration tests;
-- Qt 6.4 or newer: Core, Qml, Quick, QuickControls2;
-- Bash 4 or newer for the integration test scripts.
+| Dependency | Version | Purpose |
+| --- | --- | --- |
+| CMake | 3.21+ | Configure and build |
+| Ninja | current release | Recommended generator |
+| C compiler | C99 | Pharmacokinetic core |
+| C++ compiler | C++11-compatible sources; default build requests C++20 | Desktop app and storage |
+| PostgreSQL | 14+ (server and libpq) | Database and integration tests |
+| libsodium | 1.0.18+ | Vault cryptography |
+| nlohmann/json | 3.11+ | Storage and backup JSON |
+| Qt | 6.4+ with Core, Qml, Quick, QuickControls2 | Desktop shell (optional) |
 
-If Qt is absent, the desktop shell is skipped. You can also disable it
-explicitly:
+The default CMake configuration sets `CMAKE_CXX_STANDARD` to 20 and keeps a
+C++11 compatibility layer under `include/oyama/compat/`. The tree also builds a
+C++11 compile check (`storage_cxx11_compile`) and `compat_test`; 0.6.0 describes
+C++11 as its compatibility baseline. Qt 5.15.2 is an optional compatibility
+build, not the default.
 
-```sh
--DOYAMA_BUILD_QT_SHELL=OFF
-```
+Package names for each platform are in [Dependencies](Dependencies). If Qt is
+missing, the desktop shell is skipped automatically.
 
-## Linux
-
-```sh
-cmake -S . -B build-release -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DOYAMA_BUILD_QT_SHELL=ON
-
-cmake --build build-release -j"$(nproc)"
-ctest --test-dir build-release --output-on-failure
-```
-
-Install to a custom prefix:
+## Quick build
 
 ```sh
-cmake -S . -B build-release -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DOYAMA_BUILD_QT_SHELL=ON \
-  -DCMAKE_INSTALL_PREFIX="$HOME/oyama-hrt-dist"
-
-cmake --build build-release -j"$(nproc)"
-cmake --install build-release
-```
-
-The installed layout is:
-
-```text
-$HOME/oyama-hrt-dist/bin/oyama-hrt-app
-$HOME/oyama-hrt-dist/bin/oyama-hrt-cli
-$HOME/oyama-hrt-dist/share/oyama-hrt/migrations/
-```
-
-## FreeBSD
-
-Tested on FreeBSD 15.1 with Qt 6.11, CMake 3.31, Ninja 1.13, and PostgreSQL 18:
-
-```sh
-pkg install cmake ninja git-lite libpq libsodium nlohmann-json \
-  postgresql18-server qt6-base qt6-declarative noto-sc bash
-
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DOYAMA_BUILD_QT_SHELL=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2
 ctest --test-dir build --output-on-failure
 ```
 
-Plasma X11 also needs `plasma6-kwin-x11`; `plasma6-kwin` alone provides only a
-Wayland compositor.
-
-## OpenBSD
-
-Tested on OpenBSD 8.0 with Qt 6.11, CMake 4.3, Ninja 1.11, and PostgreSQL 18:
+Install the CLI, application, manual pages, and migrations:
 
 ```sh
-doas pkg_add cmake ninja libsodium nlohmann-json \
-  postgresql-client postgresql-server \
-  qt6-qtbase qt6-qtdeclarative noto-cjk bash
+sudo cmake --install build --prefix /usr/local
 ```
 
-The source tree includes a portable `Makefile` wrapper:
+Run the desktop application:
 
 ```sh
-cd oyama-0.5.1
-make            # Release, CMake + Ninja, 2 jobs
-make JOBS=4     # use more cores
-make test       # build, then run CTest
+./build/oyama-hrt-app
 ```
 
-`pkg_add` accepts package names only, not ports paths. The OpenBSD CMake block
-adds `/usr/local/include` to the header search path automatically; older source
-trees that fail on `nlohmann/json.hpp` need
-`-DCMAKE_CXX_FLAGS="-I/usr/local/include"`. Bash is only required for the
-integration test scripts.
+The CLI uses the database configured by `oyama-hrt-cli db setup`. See
+[Usage](Usage) for first-run setup.
 
-## PostgreSQL tests
+## Real CMake options
 
-Integration tests start a temporary PostgreSQL cluster. If `initdb` and
-`pg_ctl` are not on `PATH`:
+| Option | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `OYAMA_SECURITY_PROFILE` | `off`, `standard`, `full` | `standard` | Selects optional hardening modules |
+| `OYAMA_BUILD_QT_SHELL` | `ON`, `OFF` | `ON` | Build the Qt/QML desktop shell |
+| `OYAMA_QT_MAJOR` | `6`, `5` | `6` | Qt 6.4+ default or Qt 5.15.2 compatibility |
+| `OYAMA_THIRD_PARTY` | `system`, `vendored` | `system` | Use system packages or the pinned vendored prefix |
+| `OYAMA_BUILD_COMPARE_TOOLS` | `ON`, `OFF` | `ON` | Build the upstream comparison dumper; in this tree the full-profile `oyama-keyd` target is defined in the same block |
+| `CMAKE_BUILD_TYPE` | `Debug`, `Release`, etc. | empty | Build type |
+| `CMAKE_INSTALL_PREFIX` | path | platform default | Install prefix |
+
+Examples:
 
 ```sh
-PG_BINDIR=/path/to/postgres/bin \
-  ctest --test-dir build --output-on-failure
+# CLI and storage only; no Qt dependency.
+cmake -S . -B build-cli -G Ninja \
+  -DOYAMA_BUILD_QT_SHELL=OFF \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build-cli
+
+# Full security profile with the Qt shell.
+cmake -S . -B build-full -G Ninja \
+  -DOYAMA_SECURITY_PROFILE=full \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build-full
+
+# Qt 5.15.2 compatibility build.
+cmake -S . -B build-qt5 -G Ninja \
+  -DOYAMA_QT_MAJOR=5 \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build-qt5
 ```
 
-Run a single test:
+Do not pass `OYAMA_SECURITY_MODE` directly. It is derived from
+`OYAMA_SECURITY_PROFILE`; `off` sets it to `OFF`, and `standard`/`full` set it
+to `ON`. A stale cache entry is ignored.
+
+Keep `OYAMA_BUILD_COMPARE_TOOLS=ON` when building the `full` profile. In this
+tree the `oyama-keyd` target is defined inside that option's block, so turning
+the comparison tools off also omits the key daemon. The release `full` archives
+contain `oyama-keyd`.
+
+## Makefile wrapper
+
+The portable top-level `Makefile` wraps the CMake build:
 
 ```sh
-PG_BINDIR=/path/to/postgres/bin \
-  ctest --test-dir build -R vault_repository_integration \
-  --output-on-failure
+make                  # configure + Release build, standard profile
+make SECURITY=0       # off profile
+make test             # build, then run CTest
+make test-both        # build and test standard and off
+sudo make install     # install under /usr/local
+make PREFIX=/opt/oyama-hrt
+make package PACKAGE=dist/oyama-hrt-linux-amd64-standard.tar.gz
+make clean
 ```
 
-The suite covers vault crypto, record CRUD, setup/unlock, shutdown and tamper
-handling, codecs, repositories, legacy migration, promotion, encrypted backups,
-CLI, QML, and the application controller. A skipped integration test reports
-exit code 77.
+`make package` stages the install under `DESTDIR` and writes a gzip tarball. It
+does not sign the result; the release signing process is separate.
 
-## Sanitizers
+## Vendored third-party build
+
+The default build uses system packages. To build the large dependencies from
+the pinned sources instead:
 
 ```sh
-cmake -S . -B build-asan -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug \
-  -DOYAMA_BUILD_QT_SHELL=ON \
-  -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
-  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" \
-  -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
-
-cmake --build build-asan -j"$(nproc)"
-PG_BINDIR=/path/to/postgres/bin \
-  ctest --test-dir build-asan --output-on-failure
+scripts/bootstrap-third-party.sh           # online; verifies every SHA-256
+scripts/bootstrap-third-party.sh --offline # from third_party/cache
+scripts/verify-third-party.sh
+cmake -S . -B build-vendored -G Ninja \
+  -DOYAMA_THIRD_PARTY=vendored \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build-vendored
 ```
 
-On a headless host, fontconfig can report process-global leaks from
-`libfontconfig.so`; use a local LSan suppression if necessary, but do not ignore
-reports that contain project frames.
+Pinned versions in `third_party/versions.cmake`:
 
-## Qt/QML checks
+| Dependency | Version |
+| --- | --- |
+| Qt 6 | 6.4.3 |
+| Qt 5 | 5.15.2 (KDE patch collection) |
+| PostgreSQL | 14.18 |
+| libsodium | 1.0.20 |
+| nlohmann/json | 3.11.3 |
+| Xen | 4.17.5 |
+
+The vendored prefix is `third_party/prefix` and is not committed.
+`OYAMA_THIRD_PARTY=system` remains the default for distribution packaging. The
+bootstrap script never runs `sudo`, never installs into `/usr`, and never
+contacts the network after the download step. `--with-xen` adds the Xen build
+for the `full` profile. The generated CycloneDX SBOM is
+`third_party/sbom.json`.
+
+## Migrations and install layout
+
+Migrations are looked up in this order:
+
+1. `OYAMA_MIGRATIONS_DIR`
+2. the source-tree path recorded at build time
+3. `share/oyama-hrt/migrations` under the install prefix
+4. `storage/migrations` relative to the current directory
+
+For a relocated release directory, set the variable explicitly:
+
+```sh
+export OYAMA_MIGRATIONS_DIR="$PWD/share/oyama-hrt/migrations"
+```
+
+## Platform notes
+
+- **Linux:** the default `standard` build is the ordinary desktop build. Qt 6.4+
+  is required for the shell; use `-DOYAMA_BUILD_QT_SHELL=OFF` for a CLI-only
+  build.
+- **FreeBSD:** install the native Qt 6, libpq, PostgreSQL, libsodium, and
+  nlohmann/json packages. A Plasma X11 session also needs `plasma6-kwin-x11`.
+- **OpenBSD:** build natively. The CMake OpenBSD block adds
+  `/usr/local/include` to the header search path. `pkg_add` accepts package
+  names, not ports paths.
+- **NetBSD:** package names and semaphore limits are in [NetBSD](NetBSD).
+
+## Verify the build
+
+```sh
+./build/oyama-hrt-cli version --verbose
+./build/oyama-hrt-cli --help
+ctest --test-dir build --output-on-failure
+```
+
+`version --verbose` must report `oyama-hrt-cli 0.6.0` and the profile you
+selected. If integration tests skip with exit code 77, PostgreSQL server tools
+were not found; set `PG_BINDIR` or install the server packages. See
+[Testing](Testing).
+
+The Qt shell has a headless smoke check:
 
 ```sh
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  ./build-release/oyama-hrt-app --self-test
+  ./build/oyama-hrt-app --self-test
 ```
 
-If `qmltestrunner` is available, CMake registers `qml_components`; running
-CTest covers it.
+## Packaging a release
 
-## Screenshots
+A release archive is flat and contains `oyama-hrt-cli`, `oyama-hrt-app`,
+`oyama-hrt-cli.1`, and `oyama-hrt-app.1`; `full` also contains `oyama-keyd`.
+The official release process builds each platform natively, signs every file
+with a detached ASCII-armoured signature under `sigs/`, and records ten entries
+in `SHA512SUMS`. See [Verification](Verification) for the consumer side.
 
-```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-  ./build-release/oyama-hrt-app \
-  --screenshot /tmp/overview.png --page overview
-```
+## Related pages
 
-`--page` accepts `overview`, `add`, `history`, and `settings`.
-
-```sh
-./app/tests/capture_ui.sh build-release/oyama-hrt-app
-```
-
-The batch output is written to `build-release/screenshots/`.
-
-## Release checklist
-
-- [ ] Full CTest suite passes; integration tests were not skipped silently.
-- [ ] ASan/UBSan suite passes, or every project-frame report is explained.
-- [ ] `oyama-hrt-app --self-test` exits 0.
-- [ ] `qmllint` has no errors; singleton warnings are reviewed.
-- [ ] Light and dark themes were sampled in every supported language.
-- [ ] Persian RTL layout and glyphs were checked.
-- [ ] FreeBSD was rebuilt and tested if the change touches platform code.
-- [ ] OpenBSD was rebuilt and tested if the change touches platform code.
-- [ ] The Linux AppImage, FreeBSD tarball, and OpenBSD tarball pass their smoke tests.
-- [ ] `SHA512SUMS` and the detached PGP signatures are generated after the final binaries are built.
-- [ ] `ldd` confirms Qt and libpq are present on the target.
+- [Dependencies](Dependencies)
+- [Testing](Testing)
+- [Installation](Installation)
+- [NetBSD](NetBSD)
+- [Developers](Developers)

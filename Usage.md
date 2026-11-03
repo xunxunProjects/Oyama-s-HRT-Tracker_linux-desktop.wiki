@@ -1,175 +1,204 @@
 # Usage
 
-This page describes version `0.5.1`.
+This page covers the everyday workflow for 0.6.0: first-run setup, unlocking,
+recording doses, changing settings, exporting backups, and locking the vault.
+The screens themselves are described in [User Guide](User-Guide). Every command
+and option is listed in [CLI Reference](CLI-Reference).
 
-## First launch
+> **Do not contact the developer for support. Read the man pages, the
+> documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
+> if those do not answer your question.** See [Support](Support).
 
-The first launch shows one of three states:
+## First run
 
-- **Unavailable:** no configuration, a database error, or a mixed
-  vault/plaintext state. The message explains what to fix.
-- **Vault setup:** the database is ready but no vault exists. Create a paper
-  recovery phrase.
-- **Vault locked:** a vault exists. Enter the recovery phrase to unlock it.
+### 1. Configure the database
 
-The application does not load settings or doses until the vault is unlocked.
+With a terminal, the setup wizard asks whether to use an existing server or
+create an application-managed cluster:
 
-### Create the recovery phrase
+```sh
+oyama-hrt-cli db setup
+```
 
-1. Select **Create recovery phrase**.
-2. The application displays seven numbered EFF Diceware words. Write them down
-   in order.
-3. Confirm three randomly chosen positions.
-4. Confirm that you understand there is no recovery service.
-5. Keep the paper in a safe place. The phrase is shown only during setup.
+For scripts, select explicitly:
 
-The phrase is never copied to the clipboard, written to disk, logged, or
-placed in argv. The data encryption key exists in memory only while the vault
-is unlocked.
+```sh
+# Existing local server.
+oyama-hrt-cli --socket-dir /run/postgresql db setup --existing --yes
 
-### Unlock and lock
+# Application-managed cluster.
+oyama-hrt-cli db setup --managed --yes
+```
 
-Enter the phrase on the unlock screen. The vault locks when you press
-**Lock**, after 15 minutes without keyboard or pointer activity, and when the
-application quits. Locking clears the decrypted models and zeros the data
-encryption key.
+The command creates the `oyama_hrt` database if needed and applies all pending
+migrations. It writes the backend, socket directory, port, database name, user,
+and, for a managed cluster, the data and binary directories to
+`$XDG_CONFIG_HOME/oyama-hrt/config` with mode 0600.
 
-Data commands are refused while the vault is locked or migrating.
+### 2. Create the vault
 
-## Main window
+```sh
+oyama-hrt-cli vault setup
+```
 
-The sidebar contains:
+The interactive setup:
 
-- **Overview** — current E2, CPA, and T readings, the E2 model curve, and the
-  five most recent doses.
-- **Add dose** — create or edit a dose.
-- **History** — view, edit, or delete doses for the current mode.
-- **Settings** — body, model, language, and appearance.
+1. generates a 24-word BIP39 recovery phrase with 256 bits of entropy;
+2. prints the phrase once;
+3. asks you to write it down and re-enter three positions;
+4. creates the vault and wraps the data encryption key with an Argon2id-derived
+   key.
 
-The footer shows the current mode (feminine or masculine), database status,
-the lock button, and theme controls.
+Write the phrase on paper, keep it offline, and store it somewhere you trust.
+There is no password reset, recovery key, escrow, or back door. If the phrase
+is lost, the data is lost.
 
-## Doses
+Do not paste the phrase into a clipboard, a chat window, a shell argument, a
+file on the same machine, or a screenshot.
 
-Fields:
+Existing vaults keep their original phrase. `vault change-phrase` may upgrade a
+vault to a BIP39 phrase, but no migration is forced.
 
-- **Route:** oral, sublingual, injection, gel, patch apply, or patch remove.
-- **Ester:** E2, EV, EB, EC, EN, EU, CPA, T, TC, TE, TU, and the supported
-  adjuncts shown in the form.
-- **Dose (mg):** greater than zero.
-- **Days ago:** `0` means now; a positive value records a past dose.
+### 3. Start the application
 
-Some routes show extra fields:
+```sh
+oyama-hrt-app
+```
 
-- sublingual: tier and theta;
-- gel: application site;
-- patch apply: daily release rate and wear time.
+If the database is configured but the vault does not exist, the application
+shows the setup gate. If no database is configured, it asks you to run
+`oyama-hrt-cli db setup`.
 
-A successful save refreshes the curve. Validation errors stay in the form.
-Editing from History loads the same form and updates the existing record.
+## Unlocking and locking
 
-## History
+- On launch, the application shows the unlock screen.
+- Enter the recovery phrase; the vault unlocks and the shell loads.
+- The header lock button locks immediately.
+- The application locks after **15 minutes of inactivity** and on quit.
+- Locking zeros the in-memory data encryption key and clears loaded records.
+- A managed PostgreSQL cluster is left running on exit; stop it with
+  `oyama-hrt-cli db stop` if you want it stopped.
 
-History lists doses for the current mode with route, ester, time, and dose.
-Each row can be edited or deleted. Delete asks for confirmation first.
+The `full` profile adds a panic lock. It locks the vault, wipes recovery-phrase
+buffers, clears loaded data, and shows a solid gray screen. The phrase is
+required to unlock again. See [Security](Security).
+
+## Recording a dose
+
+In the application:
+
+1. Open **Add dose**.
+2. Choose the mode, route, ester or drug, dose in mg, and time.
+3. Supply route-specific extras when offered:
+   - sublingual: tier and theta;
+   - gel: application site;
+   - patches: release rate and wear time.
+4. Save. The dose is written to the encrypted vault and the curve is
+   recomputed.
+
+From the CLI:
+
+```sh
+oyama-hrt-cli --phrase-stdin doses add \
+  --mode transfem \
+  --route oral \
+  --ester E2 \
+  --dose-mg 2 \
+  --time-h 480000
+```
+
+`--time-h` is model time in hours. The desktop application converts its dates
+to that value.
+
+List or remove doses:
+
+```sh
+oyama-hrt-cli --phrase-stdin doses list --mode transfem
+oyama-hrt-cli --phrase-stdin doses remove --id <uuid>
+```
+
+## History and editing
+
+The **History** screen lists the doses for the selected mode. It includes an
+integrated dose form for adding, editing, and deleting records. Editing happens
+in place and is written back to the encrypted vault.
 
 ## Settings
 
-### Body
+The **Settings** screen stores body weight, birth year, calibration method and
+history mode, PK parameter overrides, appearance, language, and mode. Values are
+shared by both modes and stored in the vault.
 
-- weight in kilograms, used by the model;
-- birth year, optional; invalid values are rejected.
+From the CLI:
 
-### Model
+```sh
+oyama-hrt-cli --phrase-stdin settings show
+oyama-hrt-cli --phrase-stdin settings set --weight 70 --birth-year 1995
+```
 
-- calibration method, for example `mipd`;
-- calibration history, for example `retrospective`;
-- PK parameter overrides as JSON. The value must be an object; empty or `{}`
-  means no override.
-
-### Language and appearance
-
-The interface supports English, Simplified Chinese, Russian, and Persian, with
-full right-to-left layout for Persian. The theme can be light, dark, or follow
-the system.
+Calibration method accepts `off`, `ekf`, `ou_kalman`, or `mipd`. History mode
+accepts `forward` or `retrospective`. PK parameter overrides are a JSON object,
+either inline or with `@FILE`.
 
 ## Backups
 
-Backups are encrypted by default. They contain the vault records and can be
-opened only with the backup phrase.
+Backups are encrypted by default.
 
 ```sh
-# Export an encrypted backup (the CLI asks for the vault phrase)
-./bin/oyama-hrt-cli backup export ~/oyama-backup.oyamaebk
-
-# Preview before importing
-./bin/oyama-hrt-cli backup preview ~/oyama-backup.oyamaebk
-
-# Import
-./bin/oyama-hrt-cli backup import ~/oyama-backup.oyamaebk
+oyama-hrt-cli --phrase-stdin backup export ~/oyama-backup.oyamaebk
+oyama-hrt-cli --phrase-stdin backup preview ~/oyama-backup.oyamaebk
+oyama-hrt-cli --phrase-stdin backup import ~/oyama-backup.oyamaebk
 ```
 
-Use a separate backup phrase when you want a copy that does not depend on the
-vault phrase:
+- The vault phrase is used unless `--backup-phrase-stdin` supplies a separate
+  backup phrase.
+- `backup preview` and `backup import` auto-detect encrypted files.
+- A wrong phrase or a tampered file is rejected before the database is written.
+- `backup import --dry-run` previews without applying.
+- `backup export --plaintext FILE` writes the upstream-compatible JSON in clear
+  text. It prints a warning and is only for interoperability.
+
+Store encrypted backups on encrypted media. Test that the phrase opens a backup
+before deleting the only copy. The format is documented in
+[Backup Format](Backup-Format).
+
+## Switching modes
+
+The application has a feminizing mode and a masculinizing mode. The selected
+mode filters the dose list and the curve. Settings such as weight and birth
+year are shared by both modes.
+
+## Checking the database
 
 ```sh
-./bin/oyama-hrt-cli backup export \
-  --backup-phrase-stdin ~/oyama-backup.oyamaebk
+oyama-hrt-cli db cluster-status
+oyama-hrt-cli db ping
+oyama-hrt-cli db status
 ```
 
-The encrypted file has mode `0600`. Wrong phrases and tampered or truncated
-files are rejected before any database write. The importer merges records with
-last-write-wins semantics and applies tombstones.
+`db cluster-status` reports the backend and whether the managed cluster is
+initialized and running. `db ping` prints the database, user, and server
+version. `db status` lists migration versions and checksum state.
 
-### Plaintext compatibility
+## Updating
 
-The upstream JSON format is available only with an explicit flag:
+1. Export an encrypted backup with the old binary.
+2. Install the new release archive for the same platform and profile.
+3. Run `oyama-hrt-cli version --verbose`.
+4. Unlock with the existing phrase and confirm the data.
 
-```sh
-./bin/oyama-hrt-cli backup export --plaintext ~/oyama-backup.json
-./bin/oyama-hrt-cli backup import --plaintext ~/oyama-backup.json
-```
+0.6.0 does not break the vault or backup format. The BIP39 change applies to
+new vaults only; existing phrases continue to work.
 
-A plaintext export contains health data. Store it on encrypted media, move it
-only when necessary, and delete it after the import. Deletion is not guaranteed
-erasure on SSDs, copy-on-write filesystems, snapshots, RAID, or backups.
+## What to do when something fails
 
-## Migrating an old plaintext cluster
-
-A managed cluster can be migrated in place without exporting JSON:
-
-1. Start the application.
-2. The vault setup screen explains that legacy data was found.
-3. Create a new recovery phrase and confirm it.
-4. The background worker imports the old rows into the encrypted target,
-   verifies source and target digests, and promotes the target.
-5. The old directory is kept as `<data_dir>-plaintext-<timestamp>`.
-
-The worker reports progress and offers Retry or Cancel after a failure. The old
-cluster is not modified before promotion. If the process dies between the two
-rename steps, the next start completes the promotion from the directory state.
-
-The CLI equivalent is:
-
-```sh
-./bin/oyama-hrt-cli db migrate-vault --yes --phrase-stdin
-```
-
-Automatic migration is refused for an existing PostgreSQL server. Export the
-old JSON with the previous binary and import it into a new vault instead.
-
-## What the vault does not protect
-
-The vault protects data at rest. It does not protect against a malicious
-process or another user who can act as your account while the vault is
-unlocked. It also cannot erase copies held by Qt, libpq, PostgreSQL, the kernel
-page cache, swap, a core dump, or a hibernation image.
-
-Use full-disk encryption, a locked screen, a trusted operating system, and a
-safe backup location. See [Security](Security) for the full threat model.
+Start with [Troubleshooting](Troubleshooting) and [FAQ](FAQ). If those do not
+answer the question, open a GitHub issue with the information listed in
+[Support](Support). Never put a recovery phrase, a database file, or real health
+records in an issue.
 
 ## Medical disclaimer
 
-The curves and readings are estimates from a local model. They are not medical
-advice, a diagnosis, or a prescription. Do not start, stop, or change a
-medication based on this application alone.
+The curves and readings come from a local pharmacokinetic model. They are for
+recording and trend reference only and are not medical advice, a diagnosis, or
+a prescription.
