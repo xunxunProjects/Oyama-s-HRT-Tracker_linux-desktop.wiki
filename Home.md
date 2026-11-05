@@ -37,6 +37,7 @@ PostgreSQL, and backups are encrypted by default.
 | Use the desktop application | [User Guide](User-Guide), [Usage](Usage) |
 | Use the command line | [CLI Reference](CLI-Reference) |
 | Understand the security model | [Security](Security), [Architecture](Architecture) |
+| Understand the PK model | [Pharmacokinetic Core Formulas](Pharmacokinetic-Core-Formulas) |
 | Verify a download | [Verification](Verification) |
 | Fix a problem | [Troubleshooting](Troubleshooting), [FAQ](FAQ) |
 | Report a vulnerability | [Security-Reporting](Security-Reporting) |

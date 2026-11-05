@@ -26,6 +26,7 @@
 - [Architecture](Architecture)
 - [Storage Schema](Storage-Schema)
 - [Backup Format](Backup-Format)
+- [Pharmacokinetic Core Formulas](Pharmacokinetic-Core-Formulas)
 - [Testing](Testing)
 - [Release Notes](Release-Notes)
 - [Recent Updates](Recent-Updates)

@@ -8,6 +8,15 @@ This page tracks recent user-visible changes. Detailed release notes are in
 > documentation in `docs/`, and the GitHub wiki first; only open a GitHub issue
 > if those do not answer your question.** See [Support](Support).
 
+## 2026-11-06 — Pharmacokinetic core formulas published
+
+- Added the [Pharmacokinetic Core Formulas](Pharmacokinetic-Core-Formulas) page:
+  analytical kernels, route models, unit conversions, AUC, age adjustment,
+  grid/sampling, and patch pairing, each written as mathematics and tied to
+  `core/src/pk.c`.
+- Corrections are now accepted through GitHub issues with the `pk-formula`
+  label (see the correction template).
+
 ## 2026-11-03 — 0.6.0 released
 
 The security-focused release. Nine platform archives plus a source tarball,

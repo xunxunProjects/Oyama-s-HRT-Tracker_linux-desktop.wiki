@@ -183,5 +183,6 @@ compatibility build. See [Building](Building) and [Dependencies](Dependencies).
 - [Security](Security)
 - [Storage Schema](Storage-Schema)
 - [Backup Format](Backup-Format)
+- [Pharmacokinetic Core Formulas](Pharmacokinetic-Core-Formulas)
 - [Developers](Developers)
 - [Testing](Testing)
